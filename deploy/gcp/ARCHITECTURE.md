@@ -3,6 +3,18 @@
 Project `starry-agency-515919-e6`. Region `asia-south1` (Mumbai, the closest to Bengaluru).
 Set up with [`setup.sh`](setup.sh); deployed by [`.github/workflows/deploy.yml`](../../.github/workflows/deploy.yml).
 
+## Live status (2026-11-28)
+
+| Piece | State |
+|---|---|
+| **Cloud Run** `pothole-mrv` | **Live:** https://pothole-mrv-3woxe2x2oa-el.a.run.app.<br>Public (`allUsers` → `roles/run.invoker`, granted once by the project owner; the deployer cannot change IAM). |
+| **Cloud SQL** `mrv-pg` | **Live.** Seeded with the demo data only (the `demo-` reports, the GBA wards and offices, and the demo staff). |
+| **Photos bucket** | Only the 134 dataset photos of the demo reports. |
+| **Cloud Scheduler** `mrv-escalate` | **Live:** hourly at :05 IST. The test call returned 200. |
+| **Cloud Armor + load balancer** | **Ready, not created.** The project's `SECURITY_POLICIES` quota is 0, and Google declined an automatic increase on 2026-11-28 (new billing account).<br>Run `setup.sh edge` once the quota is granted. Until then the app's own rate limits and `max-instances=3` protect it. |
+| **Budget** | Alert `pothole-mrv`: $5, with e-mails at 50 / 90 / 100 %. |
+| **After the hackathon** | `bash deploy/gcp/setup.sh teardown` deletes everything that costs money. |
+
 ```mermaid
 flowchart LR
   subgraph Users

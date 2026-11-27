@@ -180,7 +180,12 @@ edge() {
 
 scheduler() {
   say "Cloud Scheduler: escalate overdue potholes every hour"
-  url=$(g run services describe "$SERVICE" --region="$REGION" --format="value(status.url)")
+  # Behind the load balancer Cloud Run accepts only load-balancer traffic, so call through it.
+  if ip=$(g compute addresses describe mrv-ip --global --format="value(address)" 2>/dev/null) && [ -n "$ip" ]; then
+    url="https://${MRV_DOMAIN:-$ip.sslip.io}"
+  else
+    url=$(g run services describe "$SERVICE" --region="$REGION" --format="value(status.url)")
+  fi
   token=$(g secrets versions access latest --secret=mrv-internal-token)
   if g scheduler jobs describe mrv-escalate --location="$REGION" >/dev/null 2>&1; then
     g scheduler jobs update http mrv-escalate --location="$REGION" --schedule="5 * * * *" --uri="$url/internal/escalate" \
