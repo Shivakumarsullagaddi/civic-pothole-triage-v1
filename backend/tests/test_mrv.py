@@ -192,3 +192,15 @@ def test_live_cursor_changes_when_data_changes(db_client, fake_detector):
     fake_detector.boxes = POTHOLE
     post_report(db_client)
     assert _read_cursor() != before
+
+
+def test_live_cursor_changes_when_an_appeal_is_decided(db_client, fake_detector, enforce):
+    from app.api.live import _read_cursor
+
+    fake_detector.boxes = []
+    r = post_report(db_client, device="device-live-ap1").json()
+    db_client.post(f"/api/reports/{r['id']}/appeal", json={"device_id": "device-live-ap1", "note": "please check"})
+    before = _read_cursor()
+    db_client.headers["X-Authority-Token"] = "test-authority"
+    db_client.post(f"/api/authority/reports/{r['id']}/appeal", json={"decision": "uphold", "reason": "no pothole visible"})
+    assert _read_cursor() != before  # citizens' "My reports" refreshes on its own

@@ -27,6 +27,8 @@ CURSOR_SQL = text("""
     SELECT (SELECT count(*) FROM report), (SELECT max(received_at) FROM report),
            (SELECT max(id) FROM issue_event), (SELECT count(*) FROM issue),
            (SELECT max(updated_at) FROM issue), (SELECT count(*) FROM report WHERE appeal IS NOT NULL),
+           (SELECT count(*) FROM report WHERE appeal->>'status' = 'pending'),
+           (SELECT max(appeal->>'decided_at') FROM report),
            (SELECT max(id) FROM setting_change)
 """)
 

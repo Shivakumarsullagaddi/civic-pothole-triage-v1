@@ -153,7 +153,7 @@ export default function MapScreen() {
   const selectedFilter = ['==', ['get', 'id'], selectedId ?? ''] as unknown as boolean
 
   return (
-    <main className="map-page">
+    <main className={`map-page${selectedId ? ' sheet-open' : ''}`}>
       <div className="map-chips" role="toolbar" aria-label="Filter by status">
         {FILTERS.map((f) => {
           const n = f.statuses.reduce((s, k) => s + (counts[k] ?? 0), 0)

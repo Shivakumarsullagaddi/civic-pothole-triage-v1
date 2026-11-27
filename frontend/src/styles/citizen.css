@@ -215,7 +215,7 @@ a.report-item:hover { text-decoration: none; background: #fbfcff; }
 @media (min-width: 900px) { .c-main.wide .tiles { grid-template-columns: repeat(4, 1fr); } }
 
 /* Pick-on-map (no GPS) */
-.picker { position: fixed; inset: 0; z-index: 150; background: var(--surface); display: grid; grid-template-rows: auto 1fr auto; }
+.picker { position: fixed; inset: 0; z-index: 150; background: var(--surface); display: grid; grid-template-rows: auto minmax(0, 1fr) 132px; }
 .picker-top { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .picker-search { position: relative; flex: 1; }
 .picker-search > .ms { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-3); }
@@ -225,7 +225,7 @@ a.report-item:hover { text-decoration: none; background: #fbfcff; }
 .picker-map { position: relative; }
 .picker-map .maplibregl-map { position: absolute; inset: 0; }
 .picker-pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%); color: var(--red); pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.35)); }
-.picker-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.picker-bottom { overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
 button.gps-chip { min-height: 0; border: 0; cursor: pointer; }
 
 /* Long button labels wrap instead of widening the phone screen */
@@ -233,3 +233,6 @@ button.gps-chip { min-height: 0; border: 0; cursor: pointer; }
 .c-main { overflow-x: clip; }
 
 .picker-bottom .btn-lg { white-space: nowrap; flex: none; }
+
+/* Desktop: the detail panel sits on the right, so the map buttons move left of it */
+@media (min-width: 900px) { .map-page.sheet-open .map-fab { right: 432px; } }

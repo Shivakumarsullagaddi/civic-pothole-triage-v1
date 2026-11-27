@@ -5,6 +5,10 @@ import { api, type WardHit, type WardOut } from '../api/client'
 import { Icon } from '../components/ui'
 import { BENGALURU, OSM_STYLE } from '../lib/mapStyle'
 
+// Stable objects: a new object on every render makes the map re-apply its controls.
+const ATTRIBUTION = { compact: true }
+const MOVE_EPS = 1e-6 // ~10 cm: smaller "moves" are layout jitter, not the person panning
+
 /**
  * No GPS? Move the map so the pin sits on the pothole, or search a ward by name or number
  * (our own 369 GBA wards, no geocoding service). A hand-placed pin is honest about itself:
@@ -17,14 +21,19 @@ export default function LocationPicker({ start, onPick, onClose }: {
 }) {
   const mapRef = useRef<MapRef>(null)
   const [center, setCenter] = useState(start ?? { lat: BENGALURU.latitude, lng: BENGALURU.longitude })
+  // The last ward found stays on screen while the next lookup runs, so the button never flickers.
   const [ward, setWard] = useState<WardOut | null | undefined>(undefined)
   const [q, setQ] = useState('')
   const [hits, setHits] = useState<WardHit[]>([])
 
   useEffect(() => {
-    setWard(undefined)
-    const t = setTimeout(() => api.wardAt(center.lat, center.lng).then(setWard).catch(() => setWard(undefined)), 250)
-    return () => clearTimeout(t)
+    let alive = true
+    const t = setTimeout(() => api.wardAt(center.lat, center.lng)
+      .then((w) => alive && setWard(w)).catch(() => alive && setWard(undefined)), 250)
+    return () => {
+      alive = false
+      clearTimeout(t)
+    }
   }, [center])
 
   useEffect(() => {
@@ -66,8 +75,11 @@ export default function LocationPicker({ start, onPick, onClose }: {
           ref={mapRef}
           initialViewState={{ longitude: center.lng, latitude: center.lat, zoom: start ? 17 : BENGALURU.zoom }}
           mapStyle={OSM_STYLE}
-          attributionControl={{ compact: true }}
-          onMoveEnd={(e) => setCenter({ lat: e.viewState.latitude, lng: e.viewState.longitude })}
+          attributionControl={ATTRIBUTION}
+          onMoveEnd={(e) => {
+            const lat = e.viewState.latitude, lng = e.viewState.longitude
+            setCenter((prev) => (Math.abs(prev.lat - lat) < MOVE_EPS && Math.abs(prev.lng - lng) < MOVE_EPS ? prev : { lat, lng }))
+          }}
         />
         <span className="picker-pin" aria-hidden="true"><Icon name="location_on" fill size={44} /></span>
       </div>

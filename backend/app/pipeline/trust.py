@@ -42,6 +42,8 @@ SCREEN_DEVICE_MILD_AREA = 0.04
 # report is held until a second report or a person confirms it.
 MANUAL_LOCATION_PENALTY = 0.35
 PHOTO_LOCATION_PENALTY = 0.15
+WEAK_EVIDENCE = {"gallery_upload", "no_exif", "manual_location", "photo_location", "gps_accuracy"}
+WEAK_EVIDENCE_CAP = 0.55  # weak evidence alone leaves trust at 0.45 or more: held, never rejected
 TRAVEL_MIN_DIST_M = 1000   # only judge speed over real distances
 TRAVEL_MAX_MPS = 50        # 180 km/h
 UPLOAD_MAX_AGE = timedelta(days=7)
@@ -232,7 +234,11 @@ def assess(db: Session, inp: ReportInput, frames: list[np.ndarray], device: Devi
     if any(s.hard for s in signals):
         score = 0.0
     else:
-        score = max(0.0, 1.0 - sum(s.penalty for s in signals))
+        # Weak evidence (no live capture, no camera data, a pin or the photo's GPS, poor accuracy)
+        # can only HOLD a report for confirmation; signs of fraud count in full and can reject.
+        weak = sum(s.penalty for s in signals if s.name in WEAK_EVIDENCE)
+        strong = sum(s.penalty for s in signals if s.name not in WEAK_EVIDENCE)
+        score = round(max(0.0, 1.0 - min(weak, WEAK_EVIDENCE_CAP) - strong), 2)
     state = (ReportState.ACCEPTED if score >= ACCEPT_AT
              else ReportState.NEEDS_REVIEW if score >= REVIEW_AT else ReportState.REJECTED)
     return TrustResult(score, state, signals, hashes[0], screen, device_info, antispoof)

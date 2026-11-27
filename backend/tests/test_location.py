@@ -65,3 +65,11 @@ def test_only_live_gps_can_verify_a_repair(db_client, fake_detector, monkeypatch
                   device_id="device-loc-03").json()
     assert pinned["repair_check"] is None  # ...but a pin from anywhere cannot close the pothole
     assert db_client.get(f"/api/issues/{first['issue_id']}").json()["status"] == "claimed_fixed"
+
+
+def test_weak_evidence_alone_holds_but_never_rejects(db_client, fake_detector):
+    fake_detector.boxes = POTHOLE
+    r = post(db_client, burst(1), capture_source="upload", lat="12.9716", lng="77.5946",
+             location_source="manual", device_id="device-loc-04").json()
+    assert {"gallery_upload", "no_exif", "manual_location"} <= {s["name"] for s in r["trust_signals"]["signals"]}
+    assert r["state"] == "needs_review" and r["trust_score"] == 0.45  # 0.25 + 0.10 + 0.35 capped at 0.55

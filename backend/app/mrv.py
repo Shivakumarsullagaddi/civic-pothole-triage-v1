@@ -42,7 +42,7 @@ def rules() -> dict:
     from app.lifecycle.transitions import SLA_DAYS
     from app.pipeline import severity
     from app.pipeline.cluster import MAX_RADIUS_M, MIN_RADIUS_M
-    from app.pipeline.trust import (ACCEPT_AT, MANUAL_LOCATION_PENALTY, PHOTO_LOCATION_PENALTY, REVIEW_AT,
+    from app.pipeline.trust import (ACCEPT_AT, MANUAL_LOCATION_PENALTY, PHOTO_LOCATION_PENALTY, REVIEW_AT, WEAK_EVIDENCE_CAP,
                                     SCREEN_DEVICE_MILD_AREA, SCREEN_DEVICE_STRONG, SCREEN_MILD, SCREEN_STRONG)
     from app.switches import is_on
 
@@ -62,6 +62,7 @@ def rules() -> dict:
         "screen_device_mild_area": SCREEN_DEVICE_MILD_AREA,
         "screen_moire": [SCREEN_MILD, SCREEN_STRONG],
         "location_penalty": {"manual": MANUAL_LOCATION_PENALTY, "photo": PHOTO_LOCATION_PENALTY},
+        "weak_evidence_cap": WEAK_EVIDENCE_CAP,
         "repair_check_needs": "live GPS",
     }
 
