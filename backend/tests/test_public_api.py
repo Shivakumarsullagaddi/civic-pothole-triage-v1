@@ -1,0 +1,149 @@
+"""Open API v1: public data without personal fields, verifiable records, keys, quotas and limits."""
+
+import pytest
+
+from tests.conftest import burst
+from tests.test_cluster_route import TEST_WARDS
+
+POTHOLE = [(0.3, 0.5, 0.6, 0.8, 0.9)]
+DEV = {"sub": "dev-uid-1", "email": "builder@example.org"}
+
+
+@pytest.fixture
+def api(db_client, fake_detector, monkeypatch):
+    """A client with GBA test wards, one accepted pothole, fresh rate limits and a signed-in developer."""
+    import app.api.public_v1 as v1
+    import app.firebase as fb
+    from app.db import SessionLocal
+    from app.seed import seed_gba
+
+    with SessionLocal() as db:
+        seed_gba(db, TEST_WARDS)
+    v1.reset_limits()
+    monkeypatch.setattr(fb, "verify_id_token", lambda token: DEV if token == "good-token" else None)
+    fake_detector.boxes = POTHOLE
+    files = [("frames", (f"f{i}.jpg", b, "image/jpeg")) for i, b in enumerate(burst(3))]
+    r = db_client.post("/api/reports", data={"lat": "12.975", "lng": "77.595", "device_id": "device-api-1"}, files=files)
+    assert r.json()["state"] == "accepted"
+    yield db_client
+    v1.reset_limits()
+
+
+AUTH = {"Authorization": "Bearer good-token"}
+
+
+def test_potholes_are_geojson_without_personal_data(api):
+    r = api.get("/api/v1/potholes?status=open")
+    assert r.status_code == 200 and r.headers["X-RateLimit-Limit"] == "60/minute"
+    body = r.json()
+    assert body["type"] == "FeatureCollection" and body["count"] == 1
+    f = body["features"][0]
+    assert f["geometry"]["type"] == "Point" and f["properties"]["ward"] == "Alpha"
+    text = r.text
+    for private in ("device", "photo", "uri", "citizen_uid", "actor"):
+        assert private not in text
+    # Filters: ward number + corporation, and overdue (none yet).
+    assert api.get("/api/v1/potholes?ward=1&corporation=central").json()["count"] == 1
+    assert api.get("/api/v1/potholes?ward=2").json()["count"] == 0
+    assert api.get("/api/v1/potholes?overdue=true").json()["count"] == 0
+
+
+def test_a_record_can_be_verified_by_anyone_and_tampering_shows(api):
+    pothole = api.get("/api/v1/potholes").json()["features"][0]["id"]
+    rec = api.get(f"/api/v1/potholes/{pothole}").json()["evidence_records"][0]
+    sha = rec["record_sha256"]
+    v = api.get(f"/api/v1/records/{sha[:16]}/verify").json()
+    assert v["intact"] is True and v["recomputed_sha256"] == sha
+    assert api.get(f"/api/v1/records/{sha}").json()["pothole_id"] == pothole
+
+    from sqlalchemy import select
+
+    from app.db import SessionLocal
+    from app.models import Report
+
+    with SessionLocal() as db:  # someone edits the stored record behind the system's back
+        r = db.scalars(select(Report)).first()
+        ev = dict(r.evidence)
+        ev["decision"] = {**ev["decision"], "state": "rejected"}
+        r.evidence = ev
+        db.commit()
+    assert api.get(f"/api/v1/records/{sha}/verify").json()["intact"] is False
+
+
+def test_errors_have_one_format(api):
+    r = api.get("/api/v1/records/zz")
+    assert r.status_code == 422 and r.json()["code"] == "bad_hash" and r.json()["status"] == 422 and r.headers["content-type"].startswith("application/problem+json")
+    r = api.get("/api/v1/wards/lookup?lat=13.5&lng=78.5")
+    assert r.status_code == 404 and r.json()["code"] == "outside_gba"
+    assert api.get("/api/v1/wards/lookup?lat=12.975&lng=77.595").json()["office"].startswith("Ward 1 Alpha")
+
+
+def test_key_lifecycle_usage_and_revoke(api):
+    assert api.get("/api/v1/keys").json()["code"] == "sign_in_required"
+    created = api.post("/api/v1/keys", json={"name": "RWA bot"}, headers=AUTH)
+    assert created.status_code == 201
+    key = created.json()["key"]
+    assert key.startswith("mrv_live_") and created.json()["prefix"] == key[:13]
+
+    r = api.get("/api/v1/stats", headers={"X-API-Key": key})
+    assert r.status_code == 200 and r.headers["X-RateLimit-Limit"] == "1000/day" and r.headers["X-RateLimit-Remaining"] == "999"
+    assert r.json()["open"] == 1
+
+    mine = api.get("/api/v1/keys", headers=AUTH).json()
+    assert mine[0]["today"] == 1 and len(mine[0]["last_7_days"]) == 7 and "key" not in mine[0]
+
+    from app.db import SessionLocal
+    from app.models import ApiKey
+
+    with SessionLocal() as db:  # only the hash is stored
+        stored = db.get(ApiKey, mine[0]["id"])
+        assert stored.key_hash != key and len(stored.key_hash) == 64
+
+    assert api.delete(f"/api/v1/keys/{mine[0]['id']}", headers=AUTH).json()["revoked"] is True
+    r = api.get("/api/v1/stats", headers={"X-API-Key": key})
+    assert r.status_code == 401 and r.json()["code"] == "invalid_key"
+
+
+def test_daily_quota_and_anonymous_rate_limit(api, monkeypatch):
+    import app.api.public_v1 as v1
+    from app.db import SessionLocal
+    from app.models import ApiKey
+
+    key = api.post("/api/v1/keys", json={"name": "quota test"}, headers=AUTH).json()["key"]
+    with SessionLocal() as db:
+        k = db.query(ApiKey).one()
+        k.daily_limit = 2
+        db.commit()
+    for _ in range(2):
+        assert api.get("/api/v1/model", headers={"X-API-Key": key}).status_code == 200
+    r = api.get("/api/v1/model", headers={"X-API-Key": key})
+    assert r.status_code == 429 and r.json()["code"] == "quota_exceeded"
+
+    monkeypatch.setattr(v1, "ANON_PER_MIN", 3)
+    v1.reset_limits()
+    codes = [api.get("/api/v1").status_code for _ in range(4)]
+    assert codes == [200, 200, 200, 429]
+
+
+def test_a_developer_has_at_most_three_active_keys(api):
+    for i in range(3):
+        assert api.post("/api/v1/keys", json={"name": f"key {i}"}, headers=AUTH).status_code == 201
+    r = api.post("/api/v1/keys", json={"name": "one too many"}, headers=AUTH)
+    assert r.status_code == 409 and r.json()["code"] == "too_many_keys"
+
+
+def test_cloud_run_refuses_development_defaults(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.main import check_production
+
+    monkeypatch.setenv("K_SERVICE", "pothole-mrv")
+    unsafe = SimpleNamespace(secret_key="dev-only-insecure-secret-change-me", internal_token="change-me",
+                             cookie_secure=False, scheduler_enabled=True, demo_login=False)
+    with pytest.raises(RuntimeError, match="SECRET_KEY"):
+        check_production(unsafe)
+    safe = SimpleNamespace(secret_key="x" * 48, internal_token="y" * 32, cookie_secure=True,
+                           scheduler_enabled=False, demo_login=False)
+    check_production(safe)  # no error
+    monkeypatch.delenv("K_SERVICE")
+    check_production(unsafe)  # local development: defaults are fine

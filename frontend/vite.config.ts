@@ -15,6 +15,8 @@ export default defineConfig({
       '/api': backend,
       '/health': backend,
       '/internal': backend, // manual escalation (POST /internal/escalate)
+      '/docs': backend, // API reference (Swagger UI) for builders
+      '/openapi.json': backend,
     },
   },
 })

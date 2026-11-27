@@ -7,7 +7,7 @@ import { authMessage } from '../lib/firebase'
 import { t, tk } from '../lib/i18n'
 
 const NAV = [
-  { to: '/', label: tk('Report'), icon: 'photo_camera', end: true },
+  { to: '/report', label: tk('Report'), icon: 'photo_camera', end: false },
   { to: '/map', label: tk('Map'), icon: 'map' },
   { to: '/mine', label: tk('My reports'), icon: 'receipt_long' },
   { to: '/ledger', label: tk('Ledger'), icon: 'verified_user' },
@@ -108,6 +108,9 @@ export default function CitizenShell() {
               <Icon name={n.icon} size={18} /> {t(n.label)}
             </NavLink>
           ))}
+          <NavLink to="/developers" className={({ isActive }) => (isActive ? 'active' : '')}>
+            <Icon name="api" size={18} /> {t('Developer API')}
+          </NavLink>
         </nav>
         <div className="c-bar-right">
           <LangSwitch compact />

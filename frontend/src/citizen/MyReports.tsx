@@ -45,7 +45,7 @@ export default function MyReports() {
       {reports && reports.length === 0 && (
         <div className="card">
           <Empty icon="add_a_photo" title={t('No reports yet')}>
-            <Link to="/">{t('Report your first pothole →')}</Link>
+            <Link to="/report">{t('Report your first pothole →')}</Link>
           </Empty>
         </div>
       )}

@@ -45,7 +45,8 @@ async function json<T>(res: Response): Promise<T> {
     let detail = `HTTP ${res.status}`
     try {
       const body = await res.json()
-      if (body?.detail) {
+      if (body?.error?.message) detail = body.error.message // Open API v1 error format
+      else if (body?.detail) {
         detail = typeof body.detail === 'string'
           ? body.detail
           : Array.isArray(body.detail) ? body.detail.map((d: { msg?: string }) => d.msg).join('; ') : JSON.stringify(body.detail)
@@ -71,6 +72,31 @@ const send = <T>(url: string, body?: unknown, method = 'POST') =>
 async function citizenHeaders(): Promise<Record<string, string>> {
   const t = await citizenToken().catch(() => null)
   return t ? { Authorization: `Bearer ${t}` } : {}
+}
+
+// ---- Open API v1 (public data for builders; keys need Google sign-in) ----
+export type V1Stats = {
+  generated_at: string; reports: number; potholes: number; open: number; overdue: number; escalated: number
+  verified_fixed: number; falsely_closed: number; fakes_blocked: number; held_for_confirmation: number
+  median_days_to_verified_fix: number | null; training_labels: number; sealed_records: number
+  appeals_overturned: number; appeals_upheld: number; by_corporation: { corporation: string; open: number; overdue: number }[]
+}
+export type V1Fairness = { corporation: string; potholes: number; open: number; overdue: number; verified_fixed: number; median_days_to_verified_fix: number | null }
+export type V1Key = {
+  id: number; name: string; prefix: string; daily_limit: number; created_at: string; last_used_at: string | null
+  revoked: boolean; today: number; last_7_days: { day: string; requests: number }[]; key?: string; note?: string
+}
+const authed = async <T>(url: string, method = 'GET', body?: unknown) => {
+  const headers: Record<string, string> = await citizenHeaders()
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  return fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }).then((r) => json<T>(r))
+}
+export const v1 = {
+  stats: () => get<V1Stats>('/api/v1/stats'),
+  fairness: () => get<V1Fairness[]>('/api/v1/stats/fairness'),
+  keys: () => authed<V1Key[]>('/api/v1/keys'),
+  createKey: (name: string) => authed<V1Key>('/api/v1/keys', 'POST', { name }),
+  revokeKey: (id: number) => authed<V1Key>(`/api/v1/keys/${id}`, 'DELETE'),
 }
 
 // ---- Public / citizen ----

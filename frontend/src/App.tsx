@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import CitizenShell from './citizen/Shell'
+import Landing from './citizen/Landing'
 import ReportScreen from './citizen/Report'
 import { RequireStaff, StaffAuthProvider } from './lib/auth'
 import { CitizenAuthProvider } from './lib/citizen'
@@ -14,6 +15,7 @@ const MyReports = lazy(() => import('./citizen/MyReports'))
 const LedgerScreen = lazy(() => import('./citizen/Ledger'))
 const RecordScreen = lazy(() => import('./citizen/Record'))
 const HowItWorks = lazy(() => import('./citizen/HowItWorks'))
+const Developers = lazy(() => import('./citizen/Developers'))
 const Queue = lazy(() => import('./staff/Queue'))
 const Reports = lazy(() => import('./staff/Reports'))
 const Appeals = lazy(() => import('./staff/Appeals'))
@@ -30,7 +32,9 @@ export default function App() {
         <Routes>
           {/* Citizen app: mobile-first, optional Google sign-in */}
           <Route element={<CitizenAuthProvider><CitizenShell /></CitizenAuthProvider>}>
-            <Route index element={<ReportScreen />} />
+            <Route index element={<Landing />} />
+            <Route path="report" element={<ReportScreen />} />
+            <Route path="developers" element={<Developers />} />
             <Route path="map" element={<MapScreen />} />
             <Route path="mine" element={<MyReports />} />
             <Route path="ledger" element={<LedgerScreen />} />
@@ -49,7 +53,6 @@ export default function App() {
           </Route>
 
           {/* Old addresses */}
-          <Route path="report" element={<Navigate to="/" replace />} />
           <Route path="dashboard" element={<Navigate to="/ledger" replace />} />
           <Route path="login" element={<Navigate to="/staff/login" replace />} />
           <Route path="authority" element={<Navigate to="/staff" replace />} />

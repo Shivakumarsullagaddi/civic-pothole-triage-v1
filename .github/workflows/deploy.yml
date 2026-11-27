@@ -1,0 +1,78 @@
+name: Deploy to Cloud Run
+
+# Continuous delivery: run from the Actions tab ("Run workflow") after CI is green on main.
+# Keyless: GitHub's OIDC token is exchanged for a short-lived Google credential through Workload
+# Identity Federation; only this repository's main branch is trusted (deploy/gcp/setup.sh).
+on:
+  workflow_dispatch:
+    inputs:
+      demo_login:
+        description: "Show the one-click Demo admin / Demo officer buttons (hackathon demo only)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write # needed for Workload Identity Federation
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  PROJECT: starry-agency-515919-e6
+  REGION: asia-south1
+  SERVICE: pothole-mrv
+  IMAGE: asia-south1-docker.pkg.dev/starry-agency-515919-e6/mrv/pothole-mrv
+
+jobs:
+  deploy:
+    name: Build, push and deploy
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: Pull the gated models and check their SHA-256
+        run: |
+          mkdir -p backend/models
+          gcloud storage cp "gs://${PROJECT}-mrv-models/pothole_y11s_v2_640.onnx" \
+                            "gs://${PROJECT}-mrv-models/screen_yolo11n_coco_320.onnx" backend/models/
+          sha256sum -c deploy/gcp/models.sha256
+
+      - name: Build and push the image
+        run: |
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          docker build -t "${IMAGE}:${GITHUB_SHA}" \
+            --build-arg VITE_FIREBASE_API_KEY="${{ vars.VITE_FIREBASE_API_KEY }}" \
+            --build-arg VITE_FIREBASE_AUTH_DOMAIN="${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}" \
+            --build-arg VITE_FIREBASE_PROJECT_ID="${{ vars.VITE_FIREBASE_PROJECT_ID }}" \
+            --build-arg VITE_FIREBASE_APP_ID="${{ vars.VITE_FIREBASE_APP_ID }}" \
+            --build-arg VITE_FIREBASE_MESSAGING_SENDER_ID="${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}" .
+          docker push "${IMAGE}:${GITHUB_SHA}"
+
+      - name: Deploy
+        run: |
+          gcloud run deploy "$SERVICE" --region "$REGION" --image "${IMAGE}:${GITHUB_SHA}" --quiet \
+            --service-account "run-api@${PROJECT}.iam.gserviceaccount.com" \
+            --add-cloudsql-instances "${PROJECT}:${REGION}:mrv-pg" \
+            --cpu 2 --memory 2Gi --min-instances 0 --max-instances 3 --concurrency 20 --timeout 300 \
+            --cpu-boost --execution-environment gen2 --allow-unauthenticated \
+            --set-secrets "DATABASE_URL=mrv-database-url:latest,SECRET_KEY=mrv-secret-key:latest,INTERNAL_TOKEN=mrv-internal-token:latest" \
+            --set-env-vars "STORAGE_BUCKET=${PROJECT}-mrv-photos,SCHEDULER_ENABLED=false,COOKIE_SECURE=true,DETECTION_MODE=enforce,ORT_THREADS=2,FIREBASE_PROJECT_ID=${PROJECT},FIREBASE_API_KEY=${{ vars.VITE_FIREBASE_API_KEY }},DEMO_LOGIN=${{ inputs.demo_login }}" \
+            --labels "app=pothole-mrv,commit=${GITHUB_SHA::12}"
+
+      - name: Smoke test
+        run: |
+          url=$(gcloud run services describe "$SERVICE" --region "$REGION" --format 'value(status.url)')
+          curl -fsS "$url/health" | tee /dev/stderr | grep -q '"status":"ok"'
+          curl -fsS "$url/api/v1" > /dev/null
+          echo "Deployed: $url" >> "$GITHUB_STEP_SUMMARY"

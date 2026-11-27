@@ -44,6 +44,8 @@ def init_schema() -> None:
     """Create tables, then add any columns introduced since the tables were created."""
     from app import models  # noqa: F401 - registers tables on Base
 
+    with engine.begin() as conn:  # a fresh database (e.g. Cloud SQL) needs PostGIS before the tables
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS postgis"))
     Base.metadata.create_all(engine)
     with engine.begin() as conn:
         for table, column, ddl in ADDED_COLUMNS:

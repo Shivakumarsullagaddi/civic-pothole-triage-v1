@@ -161,7 +161,7 @@ export default function RecordScreen() {
         )}
         {v.reopened_count > 0 && <p className="small bad">{v.reopened_count === 1 ? t('Falsely closed once.') : t('Falsely closed {n} times.', { n: v.reopened_count })}</p>}
         {issue.status === 'claimed_fixed' && (
-          <Link className="btn btn-teal" to="/"><Icon name="add_a_photo" size={18} /> {t('Passing by? Take a photo to verify')}</Link>
+          <Link className="btn btn-teal" to="/report"><Icon name="add_a_photo" size={18} /> {t('Passing by? Take a photo to verify')}</Link>
         )}
       </section>
 

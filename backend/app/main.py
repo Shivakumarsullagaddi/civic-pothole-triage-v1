@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import accounts, authority, issues, live, mrv, reports, settings, stats, wards
+from app.api import accounts, authority, issues, live, mrv, public_v1, reports, settings, stats, wards
 from app.config import get_settings
 from app.db import SessionLocal, db_status, init_schema
 from app.integrity.screen_device import screen_detector_status
@@ -15,8 +15,30 @@ log = logging.getLogger("app")
 
 
 @asynccontextmanager
+def check_production(settings) -> None:
+    """On Cloud Run (K_SERVICE is set) refuse to start with development defaults."""
+    import os
+
+    if not os.environ.get("K_SERVICE"):
+        return
+    problems = []
+    if "change-me" in settings.secret_key or len(settings.secret_key) < 32:
+        problems.append("SECRET_KEY is the development default")
+    if settings.internal_token in ("", "change-me"):
+        problems.append("INTERNAL_TOKEN is the development default")
+    if not settings.cookie_secure:
+        problems.append("COOKIE_SECURE must be true behind HTTPS")
+    if settings.scheduler_enabled:
+        problems.append("SCHEDULER_ENABLED must be false on Cloud Run (Cloud Scheduler calls /internal/escalate)")
+    if problems:
+        raise RuntimeError("Unsafe production settings: " + "; ".join(problems))
+    if settings.demo_login:
+        log.warning("DEMO_LOGIN is on in production: the one-click demo staff accounts are public.")
+
+
 async def lifespan(app: FastAPI):
     settings = get_settings()
+    check_production(settings)
     if not settings.storage_bucket:
         settings.resolve(settings.photo_dir).mkdir(parents=True, exist_ok=True)
     detector_status()  # load the models at startup, not on the first report
@@ -53,7 +75,20 @@ def start_scheduler():
     return scheduler
 
 
-app = FastAPI(title="Pothole MRV", version="0.2.0", lifespan=lifespan)
+app = FastAPI(
+    title="Pothole MRV API",
+    version="1.0.0",
+    lifespan=lifespan,
+    description=(
+        "Measure, Report, Verify: civic pothole accountability for Bengaluru.\n\n"
+        "**Builders:** start with the *Open API v1* section. It is read-only, needs no key for up to "
+        "60 requests a minute, and a free key from `/developers` gives 1,000 requests a day. Every "
+        "decision has a sealed evidence record you can check yourself with `/api/v1/records/{sha256}/verify`.\n\n"
+        "Never returned: photos, device ids, reporters' tracks or staff names."
+    ),
+    openapi_tags=[{"name": "Open API v1", "description": "Public data for builders: potholes, wards, fairness, evidence records."}],
+)
+app.add_exception_handler(public_v1.ApiError, public_v1.api_error_handler)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=get_settings().cors_origins,
@@ -61,6 +96,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(public_v1.router)
 app.include_router(reports.router)
 app.include_router(reports.my_router)
 app.include_router(mrv.router)

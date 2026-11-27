@@ -17,14 +17,43 @@ report and get the same decision again.
 | **Report** | Route to the ward office, deadline, escalation | Ward data version, office, deadline policy, every status change |
 | **Verify** | A later citizen photo confirms or reopens the repair | Repair check result, chained to the earlier record |
 
-## Two apps
+## One front door, three audiences
 
-- **Citizen app** (`/`, phone-first): Report, Map, My reports, Ledger. No account needed;
-  optional Google sign-in shows your reports on every device.
-- **Staff portal** (`/staff`, desktop): Work queue, Reports, Appeals, System & versions, Staff
-  accounts. Staff sign in with Firebase email + password; roles live in our own database.
+- **Landing page** (`/`): what the problem is, how Measure → Report → Verify fixes it, live numbers,
+  the learning loop and the model's measured accuracy, with one door per audience.
+- **Citizen app** (`/report`, phone-first): Report, Map, My reports, Ledger. No account needed;
+  optional Google sign-in shows your reports on every device. English and ಕನ್ನಡ.
+- **Staff portal** (`/staff`): Work queue, Reports, Appeals, System & versions, Staff accounts.
+  Built for ward officers on phones as well as desks. Staff sign in with Firebase email + password;
+  roles live in our own database.
+- **Developer portal** (`/developers`): the free Open API v1, keys, a live "try it" console.
 
-Both update live (Server-Sent Events): new reports and status changes appear without refreshing.
+Everything updates live (Server-Sent Events): new reports and status changes appear without refreshing.
+
+## Open API for builders (`/api/v1`)
+
+Read-only civic data, free. It never returns photos, device ids, reporters' tracks or staff names.
+
+| Endpoint | What it gives you |
+|---|---|
+| `GET /api/v1/potholes` | GeoJSON; filter by `status`, `ward` + `corporation`, `overdue`, `bbox` |
+| `GET /api/v1/potholes/{id}` | Deadline, escalation, public timeline, and its evidence records |
+| `GET /api/v1/records/{sha256}` | A public evidence record, found by its seal |
+| `GET /api/v1/records/{sha256}/verify` | Recomputes the seal: proof the decision was not changed afterwards |
+| `GET /api/v1/wards/lookup?lat=&lng=` | Which of the 369 GBA wards and offices is responsible |
+| `GET /api/v1/stats`, `/stats/fairness` | Live city numbers, and open/overdue/fixed per city corporation |
+| `GET /api/v1/model` | The model and rules deciding right now, with measured accuracy |
+
+Limits:
+- **Without a key:** 60 requests a minute.
+- **With a free key:** 1,000 a day. Create the key on `/developers` after Google sign-in. It is shown once, and only its SHA-256 is stored.
+- **Every response** carries `X-RateLimit-Limit` / `X-RateLimit-Remaining`.
+
+Errors use RFC 9457 `application/problem+json` with a stable `code`. Interactive reference: `/docs`.
+
+```bash
+curl -H "X-API-Key: mrv_live_…" "https://<host>/api/v1/potholes?status=open&limit=20"
+```
 
 ## Features
 
@@ -75,7 +104,8 @@ Firebase Auth ◄── sign-in in the browser; the API checks ID tokens with Go
 
 **Stack:** Python 3.13, FastAPI, SQLAlchemy + GeoAlchemy2, PostgreSQL/PostGIS, ONNX Runtime,
 OpenCV · React 19 + TypeScript + Vite, MapLibre GL with OpenStreetMap tiles · Firebase
-Authentication. A Google Cloud deployment comes later.
+Authentication. On Google Cloud: Cloud Run, Cloud SQL, Cloud Storage, Secret Manager, Cloud Armor,
+Cloud Scheduler, Artifact Registry and (next) Vertex AI. See [deploy/gcp/ARCHITECTURE.md](deploy/gcp/ARCHITECTURE.md).
 
 ## Project structure
 
@@ -177,6 +207,30 @@ CI (`.github/workflows/ci.yml`) runs the backend tests against a real PostGIS da
 frontend type-check, lint, unit tests (including the Kannada coverage test) and build on every push;
 each green build of `main` keeps the ready-to-serve website as a downloadable artifact. The release gate needs the model
 files and test images, which are not in git, so it runs locally.
+
+## Deploy on Google Cloud
+
+The design, service accounts, Cloud Armor rules, costs and the Vertex AI retraining plan are in
+[deploy/gcp/ARCHITECTURE.md](deploy/gcp/ARCHITECTURE.md).
+
+```bash
+bash deploy/gcp/setup.sh foundation   # APIs, least-privilege service accounts, private buckets, Artifact Registry,
+                                      # Secret Manager, keyless GitHub deploys (Workload Identity Federation)
+bash deploy/gcp/setup.sh database     # Cloud SQL for PostgreSQL + PostGIS
+```
+
+Then on GitHub, open **Actions → Deploy to Cloud Run → Run workflow**. It:
+- pulls the gated models and checks their SHA-256;
+- builds the image and pushes it to Artifact Registry;
+- deploys to Cloud Run;
+- smoke-tests `/health` and `/api/v1`.
+
+Afterwards:
+
+```bash
+bash deploy/gcp/setup.sh scheduler    # hourly escalation through Cloud Scheduler
+bash deploy/gcp/setup.sh edge         # HTTPS load balancer + Cloud Armor; Cloud Run then accepts only its traffic
+```
 
 ## Tests
 
