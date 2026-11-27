@@ -29,7 +29,7 @@ export function StatusPill({ status }: { status: string }) {
 const SEVERITY_BARS: Record<string, number> = { low: 1, medium: 2, high: 3, critical: 4 }
 
 export function SeverityBadge({ severity }: { severity: string | null | undefined }) {
-  if (!severity) return <span className="sev sev-none">Not scored</span>
+  if (!severity) return <span className="sev sev-none" title="Severity not scored (older report)">—</span>
   const n = SEVERITY_BARS[severity] ?? 0
   return (
     <span className={`sev sev-${severity}`} title={`Severity: ${SEVERITY_LABEL[severity] ?? severity}`}>
@@ -130,8 +130,9 @@ export function Timeline({ events, showActor = true }: { events: TimelineEvent[]
 }
 
 /** "Live" when the update stream is connected. */
-export function LiveChip() {
+export function LiveChip({ hideUntilLive = false }: { hideUntilLive?: boolean }) {
   const on = useLiveStatus()
+  if (hideUntilLive && !on) return null
   return (
     <span className={`live${on ? ' on' : ''}`} title={on ? 'Updates appear automatically' : 'Reconnecting to live updates'}>
       <span className="live-dot" />

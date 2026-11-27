@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { admin, api, type SwitchState } from '../api/client'
 import { useLive } from '../lib/live'
+import { useAsk } from './Ask'
 import { Icon } from './ui'
 
 /** Current anti-spoofing state, refreshed live when an admin flips it. */
@@ -25,16 +26,20 @@ export function SpoofSwitch({ canChange, notify, compact = false }: {
 }) {
   const [state, reload] = useAntispoof()
   const [busy, setBusy] = useState(false)
+  const [dialog, ask] = useAsk()
   if (!state) return null
   const on = state.enabled
 
   async function flip() {
-    const reason = window.prompt(
-      `${on ? 'Turn OFF' : 'Turn ON'} the fake-photo check (photos of a phone, laptop or TV screen)?\n\n`
-      + 'This is logged, changes the rules version, and is shown on the public ledger.\n\nReason (required):',
-    )
+    const reason = await ask({
+      title: `Turn ${on ? 'off' : 'on'} the fake-photo check?`,
+      message: 'It catches photos of a phone, laptop or TV screen. The change is logged with your reason, '
+        + 'changes the rules version, and is shown on the public ledger.',
+      input: 'text', label: 'Reason', minLength: 5, icon: on ? 'gpp_bad' : 'verified_user', danger: on,
+      picks: on ? ['False alarms on real reports', 'Checking a model update'] : ['Back to normal operation', 'Check fixed and tested'],
+      confirm: on ? 'Turn off' : 'Turn on',
+    })
     if (reason === null) return
-    if (reason.trim().length < 5) return notify?.('A reason of at least 5 characters is required', 'bad')
     setBusy(true)
     try {
       await admin.setAntispoof(!on, reason.trim())
@@ -52,6 +57,8 @@ export function SpoofSwitch({ canChange, notify, compact = false }: {
     ? 'Photos of a phone, laptop or TV screen are caught (screen detector + moiré check)'
     : 'Fake-photo check is OFF: photos of screens are not checked'
   return (
+    <>
+    {dialog}
     <button
       type="button"
       className={`spoof-switch ${on ? 'on' : 'off'}`}
@@ -65,5 +72,6 @@ export function SpoofSwitch({ canChange, notify, compact = false }: {
       <span>{label}</span>
       {canChange && <span className="spoof-knob" aria-hidden="true"><span /></span>}
     </button>
+    </>
   )
 }

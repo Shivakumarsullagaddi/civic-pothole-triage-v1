@@ -55,6 +55,7 @@ class ReportOut(BaseModel):
     lng: float
     gps_accuracy_m: float | None
     capture_source: str
+    location_source: str = "gps"
     received_at: datetime
     frame_count: int
     severity: str | None

@@ -895,6 +895,54 @@
         }
       }
     },
+    "/api/wards/search": {
+      "get": {
+        "tags": [
+          "wards"
+        ],
+        "summary": "Find wards by name or number (for the map pin)",
+        "operationId": "search_api_wards_search_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WardHit"
+                  },
+                  "title": "Response Search Api Wards Search Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/wards/lookup": {
       "get": {
         "tags": [
@@ -2866,17 +2914,40 @@
             "title": "Frames",
             "description": "1 to 3 full camera frames"
           },
-          "lat": {
-            "type": "number",
-            "title": "Lat"
-          },
-          "lng": {
-            "type": "number",
-            "title": "Lng"
-          },
           "device_id": {
             "type": "string",
             "title": "Device Id"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lng": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lng"
+          },
+          "location_source": {
+            "type": "string",
+            "enum": [
+              "gps",
+              "manual"
+            ],
+            "title": "Location Source",
+            "default": "gps"
           },
           "accuracy_m": {
             "anyOf": [
@@ -2914,8 +2985,6 @@
         "type": "object",
         "required": [
           "frames",
-          "lat",
-          "lng",
           "device_id"
         ],
         "title": "Body_create_report_api_reports_post"
@@ -4631,6 +4700,11 @@
             "type": "string",
             "title": "Capture Source"
           },
+          "location_source": {
+            "type": "string",
+            "title": "Location Source",
+            "default": "gps"
+          },
           "received_at": {
             "type": "string",
             "format": "date-time",
@@ -5766,6 +5840,51 @@
           "ward_data_version"
         ],
         "title": "Versions"
+      },
+      "WardHit": {
+        "properties": {
+          "ward_no": {
+            "type": "integer",
+            "title": "Ward No"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "name_kn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Kn"
+          },
+          "corporation": {
+            "type": "string",
+            "title": "Corporation"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lng": {
+            "type": "number",
+            "title": "Lng"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ward_no",
+          "name",
+          "name_kn",
+          "corporation",
+          "lat",
+          "lng"
+        ],
+        "title": "WardHit"
       },
       "WardOut": {
         "properties": {

@@ -55,8 +55,11 @@ export default function Queue() {
       return matches(query, i.ward_name, i.ward_no, i.corporation, i.authority_name, i.status, i.severity)
     })
     const t = (s: string | null | undefined) => (s ? new Date(s).getTime() : Infinity)
+    // Potholes whose clock is running come first; "claimed fixed" (clock stopped) and
+    // "unverified" (clock not started) sink below them.
+    const tier = (i: IssueRow) => (i.status === 'claimed_fixed' ? 2 : i.status === 'unverified' ? 1 : 0)
     return [...list].sort((a, b) =>
-      sort === 'deadline' ? t(a.due_at) - t(b.due_at)
+      sort === 'deadline' ? tier(a) - tier(b) || t(a.due_at) - t(b.due_at)
         : sort === 'activity' ? t(b.last_activity_at) - t(a.last_activity_at)
           : sort === 'severity' ? (SEVERITY_RANK[b.severity ?? ''] ?? 0) - (SEVERITY_RANK[a.severity ?? ''] ?? 0)
             : b.report_count - a.report_count)
@@ -71,12 +74,12 @@ export default function Queue() {
     }
   }
 
-  const cards: { key: Filter; label: string; icon: string; tone: string }[] = [
-    { key: 'all', label: 'All open', icon: 'inbox', tone: '' },
-    { key: 'overdue', label: 'Overdue', icon: 'timer_off', tone: 'bad' },
-    { key: 'escalated', label: 'Escalated', icon: 'keyboard_double_arrow_up', tone: 'warn' },
-    { key: 'unverified', label: 'Needs confirmation', icon: 'help', tone: 'info' },
-    { key: 'claimed_fixed', label: 'Awaiting repair photo', icon: 'construction', tone: 'good' },
+  const cards: { key: Filter; label: string; icon: string; tone: string; hint: string }[] = [
+    { key: 'all', label: 'All open', icon: 'inbox', tone: '', hint: 'still on the books' },
+    { key: 'overdue', label: 'Overdue', icon: 'timer_off', tone: 'bad', hint: 'past deadline right now' },
+    { key: 'escalated', label: 'Escalated', icon: 'keyboard_double_arrow_up', tone: 'warn', hint: 'moved up a level, new deadline' },
+    { key: 'unverified', label: 'Needs confirmation', icon: 'help', tone: 'info', hint: 'waiting for a 2nd report' },
+    { key: 'claimed_fixed', label: 'Awaiting repair photo', icon: 'construction', tone: 'good', hint: 'fix claimed, clock stopped' },
   ]
 
   return (
@@ -99,6 +102,7 @@ export default function Queue() {
           <button key={c.key} role="tab" aria-selected={filter === c.key} className={`metric ${c.tone}${filter === c.key ? ' active' : ''}`} onClick={() => setFilter(c.key)}>
             <span className="metric-label"><Icon name={c.icon} />{c.label}</span>
             <span className="metric-value">{issues ? counts[c.key] : '…'}</span>
+            <span className="metric-hint">{c.hint}</span>
           </button>
         ))}
       </div>

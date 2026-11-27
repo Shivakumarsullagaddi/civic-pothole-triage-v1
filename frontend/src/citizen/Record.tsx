@@ -154,7 +154,7 @@ export default function RecordScreen() {
         {v.claimed_fixed.length > 0 && <p className="small">Office marked it fixed on {day(v.claimed_fixed[v.claimed_fixed.length - 1].at)}.</p>}
         {lastCheck && (
           <div className={`card callout ${lastCheck.outcome === 'verified_fixed' ? 'good' : lastCheck.outcome === 'reopened' ? 'bad' : 'warn'}`}>
-            <strong className="small">Photo check {day(lastCheck.at)}: {lastCheck.outcome.replace(/_/g, ' ')}</strong>
+            <strong className="small">Photo check {day(lastCheck.at)}: {({ verified_fixed: 'Verified fixed', reopened: 'Reopened', inconclusive: 'Inconclusive' } as Record<string, string>)[lastCheck.outcome] ?? lastCheck.outcome}</strong>
             {lastCheck.detail && <p className="small muted">{lastCheck.detail}</p>}
           </div>
         )}

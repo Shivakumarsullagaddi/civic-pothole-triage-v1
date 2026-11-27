@@ -36,6 +36,7 @@ ADDED_COLUMNS = [
     ("report", "citizen_uid", "VARCHAR(128)"),
     ("report", "evidence", "JSON"),
     ("report", "appeal", "JSON"),
+    ("report", "location_source", "VARCHAR(10) NOT NULL DEFAULT 'gps'"),
 ]
 
 

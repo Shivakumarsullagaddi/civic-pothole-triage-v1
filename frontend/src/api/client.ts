@@ -25,6 +25,7 @@ export type UserUpdate = S['UserUpdate']
 export type Office = S['AuthorityOut']
 export type AuthConfig = S['AuthConfig']
 export type SwitchState = S['SwitchState']
+export type WardHit = S['WardHit']
 export type StatusAction = 'acknowledge' | 'claim_fixed' | 'dismiss'
 
 export type WardProps = { ward_no: number; name: string; name_kn: string | null; corporation: string; zone: string | null }
@@ -83,6 +84,7 @@ export const api = {
   versions: () => get<Versions>('/api/mrv/versions'),
   antispoof: () => get<SwitchState>('/api/settings/antispoof'),
   wards: () => get<GeoJSON.FeatureCollection<GeoJSON.Geometry, WardProps>>('/api/wards.geojson'),
+  wardSearch: (q: string) => get<WardHit[]>(`/api/wards/search?q=${encodeURIComponent(q)}`),
   wardAt: (lat: number, lng: number) =>
     fetch(`/api/wards/lookup?lat=${lat}&lng=${lng}`).then((r) => (r.status === 404 ? null : json<WardOut>(r))),
   createReport: async (form: FormData) =>

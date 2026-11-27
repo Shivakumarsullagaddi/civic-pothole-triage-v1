@@ -13,6 +13,8 @@ MIN_SIDE_PX = 240
 MAX_SIDE_PX = 8000
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
 CAPTURE_SOURCES = {"camera", "upload"}
+# gps: the device's live location. manual: a pin dropped on the map. photo: the photo's EXIF GPS.
+LOCATION_SOURCES = {"gps", "manual", "photo"}
 DEVICE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 
 
@@ -37,6 +39,7 @@ class ReportInput:
     captured_at: datetime | None
     device_id: str
     capture_source: str = "camera"
+    location_source: str = "gps"
 
 
 def check_frame(data: bytes, index: int) -> Frame:
@@ -65,6 +68,7 @@ def build_input(
     captured_at: datetime | None,
     device_id: str,
     capture_source: str = "camera",
+    location_source: str = "gps",
 ) -> ReportInput:
     if not 1 <= len(frames) <= MAX_FRAMES:
         raise InputError(f"Send between 1 and {MAX_FRAMES} frames, got {len(frames)}")
@@ -76,5 +80,7 @@ def build_input(
         raise InputError("device_id must be 8-64 characters of letters, digits, _ or -")
     if capture_source not in CAPTURE_SOURCES:
         raise InputError(f"capture_source must be one of {sorted(CAPTURE_SOURCES)}")
+    if location_source not in LOCATION_SOURCES:
+        raise InputError(f"location_source must be one of {sorted(LOCATION_SOURCES)}")
     checked = [check_frame(data, i) for i, data in enumerate(frames)]
-    return ReportInput(checked, lat, lng, accuracy_m, captured_at, device_id, capture_source)
+    return ReportInput(checked, lat, lng, accuracy_m, captured_at, device_id, capture_source, location_source)

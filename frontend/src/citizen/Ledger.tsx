@@ -47,7 +47,7 @@ export default function LedgerScreen() {
       </div>
 
       <div className="tiles">
-        <Tile icon="receipt_long" label="Evidence records" value={t.records} hint={`${intact} of the latest ${ledger.records.length} verified intact`} />
+        <Tile icon="receipt_long" label="Evidence records" value={t.records} hint={intact === ledger.records.length ? `latest ${intact} all intact` : `${intact} of latest ${ledger.records.length} intact`} />
         <Tile icon="error" label="Open potholes" value={stats.open_issues} hint={`${stats.overdue_issues} past deadline`} />
         <Tile icon="keyboard_double_arrow_up" label="Escalated" value={stats.escalated_issues} />
         <Tile icon="verified" label="Verified repairs" value={stats.verified_fixed}

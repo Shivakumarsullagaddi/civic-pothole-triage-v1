@@ -1,24 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Map, { Layer, Popup, Source, type MapLayerMouseEvent, type MapRef } from 'react-map-gl/maplibre'
-import type { StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { api, type IssueDetail, type IssueFeatureCollection, type WardProps } from '../api/client'
 import { DeadlineBar, Icon, SeverityBadge, StatusPill } from '../components/ui'
 import { ago, STATUS_COLORS, STATUS_LABEL, wardLabel } from '../lib/format'
 import { useLive } from '../lib/live'
+import { BENGALURU, OSM_STYLE } from '../lib/mapStyle'
 
-const BENGALURU = { longitude: 77.5946, latitude: 12.9716, zoom: 11 }
 const FOCUS_ZOOM = 17
-
-// OpenStreetMap raster tiles: free, no key.
-const OSM_STYLE: StyleSpecification = {
-  version: 8,
-  sources: {
-    osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap contributors' },
-  },
-  layers: [{ id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-saturation': -0.35 } }],
-}
 
 const circleColor = ['match', ['get', 'status'], ...Object.entries(STATUS_COLORS).flat(), '#000000'] as unknown as string
 const SEV_SCALE = ['match', ['get', 'severity'], 'critical', 1.6, 'high', 1.3, 'medium', 1.1, 1]

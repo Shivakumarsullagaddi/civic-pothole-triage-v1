@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import citizen_uid
 from app.db import get_db
+from app.integrity.exif import read_exif
 from app.mrv import amend
 from app.models import Report
 from app.pipeline.detect import Detector, get_detector
@@ -33,6 +34,7 @@ def report_out(report: Report) -> ReportOut:
         lng=p.x,
         gps_accuracy_m=report.gps_accuracy_m,
         capture_source=report.capture_source,
+        location_source=report.location_source,
         received_at=report.received_at,
         frame_count=len(report.photo_uris or []),
         severity=report.severity,
@@ -55,9 +57,10 @@ def report_out(report: Report) -> ReportOut:
 def create_report(
     request: Request,
     frames: Annotated[list[UploadFile], File(description="1 to 3 full camera frames")],
-    lat: Annotated[float, Form()],
-    lng: Annotated[float, Form()],
     device_id: Annotated[str, Form()],
+    lat: Annotated[float | None, Form()] = None,
+    lng: Annotated[float | None, Form()] = None,
+    location_source: Annotated[Literal["gps", "manual"], Form()] = "gps",
     accuracy_m: Annotated[float | None, Form()] = None,
     captured_at: Annotated[datetime | None, Form()] = None,
     capture_source: Annotated[Literal["camera", "upload"], Form()] = "camera",
@@ -69,8 +72,17 @@ def create_report(
         raise HTTPException(status_code=429, detail=reason)
     # Read one byte past the limit so oversized frames are rejected without reading them whole.
     data = [f.file.read(MAX_FRAME_BYTES + 1) for f in frames]
+    source: str = location_source
+    if lat is None or lng is None:
+        # No location sent: fall back to the photo's own GPS (gallery photos often carry it).
+        exif = read_exif(data[0]) if data and data[0] else None
+        if exif is None or exif.lat is None or exif.lng is None:
+            raise HTTPException(status_code=422, detail="No location: allow location access, or drop a pin on the map")
+        lat, lng, accuracy_m, source = exif.lat, exif.lng, None, "photo"
+    elif source == "manual":
+        accuracy_m = None
     try:
-        inp = build_input(data, lat, lng, accuracy_m, captured_at, device_id, capture_source)
+        inp = build_input(data, lat, lng, accuracy_m, captured_at, device_id, capture_source, source)
     except InputError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     report = run_report(db, get_storage(), inp, detector, citizen_uid=uid)

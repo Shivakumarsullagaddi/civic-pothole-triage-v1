@@ -31,6 +31,7 @@ Both update live (Server-Sent Events): new reports and status changes appear wit
 | | |
 |---|---|
 | **Snap & send** | Live camera capture (3-frame burst) + GPS; the ward and its office are shown before sending. |
+| **Location only when reporting** | The app asks for location only when you start a report and stores only the pothole's spot. No GPS? Drop a pin on the map or search a ward; a gallery photo can use its own GPS. Those reports are held for one more confirmation, and only live GPS can verify a repair. |
 | **Fake-photo check (on/off)** | A local phone/laptop/TV detector (COCO YOLO11n, ~15 ms on CPU) catches a pothole picture shown on a screen; a moiré check catches screens that fill the frame. Admins switch it with the shield toggle; every change is logged and changes the rules version. |
 | **Fake-report resistance** | Reused photos (perceptual hash), photos of screens (moiré), staged frames, impossible GPS and device history lower the trust score; unsure reports wait for a second, independent report. |
 | **Own AI detector** | YOLO11s trained on Kaggle, exported to ONNX, runs on a plain CPU with fixed settings. No external AI service. |

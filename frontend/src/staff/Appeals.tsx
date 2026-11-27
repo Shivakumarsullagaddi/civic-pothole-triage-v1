@@ -54,7 +54,7 @@ function AppealCard({ row, onDecided, notify }: { row: AppealRow; onDecided: () 
       {a.status === 'pending' ? (
         <div className="stack">
           <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500}
-                    placeholder="Reason for the record (required), e.g. pothole clearly visible in photo 2; the low light lowered the confidence" />
+                    placeholder="Reason for the record (required), e.g. pothole clearly visible on the road surface; safe to route to the ward office" />
           <div className="row">
             <button className="btn-teal" disabled={busy || reason.trim().length < 5} onClick={() => decide('overturn')}>
               <Icon name="check_circle" size={18} /> Accept the report (overturn the AI)

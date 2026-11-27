@@ -397,3 +397,11 @@ table.grid .num { text-align: right; font-variant-numeric: tabular-nums; }
 .spoof-knob span { position: absolute; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left 0.15s; }
 .spoof-switch.on .spoof-knob span { left: 16px; }
 .spoof-switch.off .spoof-knob span { left: 2px; }
+
+/* In-page dialog (replaces browser pop-ups) */
+.modal-backdrop { position: fixed; inset: 0; z-index: 200; background: rgba(15, 23, 42, 0.42); display: grid; place-items: center; padding: 16px; animation: fade 0.12s; }
+.modal { width: min(480px, 100%); background: var(--surface); border-radius: 18px; box-shadow: var(--shadow-3); padding: 22px; display: grid; gap: 14px; animation: toast-in 0.15s ease-out; }
+.modal-head { display: flex; align-items: center; gap: 12px; }
+.modal-icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); flex: none; }
+.modal-icon.danger { background: var(--red-soft); color: var(--red); }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; }

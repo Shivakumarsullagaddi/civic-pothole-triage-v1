@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { admin, staff, type AuthorityIssue, type Evidence, type Replay, type ReportDetail, type StatusAction } from '../api/client'
+import { useAsk } from '../components/Ask'
 import BoxedPhotos, { type PhotoFrame } from '../components/BoxedPhotos'
 import { forgetPhotos, loadPhoto } from '../components/Thumb'
 import { DeadlineBar, Hash, Icon, Meter, SeverityBadge, StatePill, StatusPill, Timeline } from '../components/ui'
@@ -15,6 +16,7 @@ export function ReportPhotos({ report, onChanged, notify }: { report: ReportLike
   const { user } = useStaff()
   const [urls, setUrls] = useState<string[] | null>(null)
   const [original, setOriginal] = useState(false)
+  const [dialog, ask] = useAsk()
   useEffect(() => {
     let alive = true
     Promise.all(Array.from({ length: report.frame_count }, (_, i) => loadPhoto(report.id, i, original)))
@@ -30,7 +32,9 @@ export function ReportPhotos({ report, onChanged, notify }: { report: ReportLike
     url, width: report.frames[i]?.width ?? 0, height: report.frames[i]?.height ?? 0, boxes: report.frames[i]?.boxes ?? [],
   }))
   async function deletePhoto(index: number) {
-    if (!window.confirm(`Delete photo ${index + 1} of this report permanently? The evidence record keeps a note of the deletion.`)) return
+    const ok = await ask({ title: `Delete photo ${index + 1}?`, danger: true, input: 'none', confirm: 'Delete photo',
+      message: 'The photo is removed permanently. The evidence record keeps a note that it was deleted, and by whom.' })
+    if (ok === null) return
     try {
       await admin.deletePhoto(report.id, index)
       forgetPhotos(report.id)
@@ -54,6 +58,7 @@ export function ReportPhotos({ report, onChanged, notify }: { report: ReportLike
         )}
       </div>
       <BoxedPhotos frames={frames} bestFrame={report.best_frame} onDelete={user?.role === 'admin' && onChanged ? deletePhoto : undefined} />
+      {dialog}
     </div>
   )
 }
@@ -314,6 +319,7 @@ export function ReportDrawer({ id, onClose, onOpenIssue, onChanged, notify, init
   id: string; onClose: () => void; onOpenIssue: (issueId: string) => void; onChanged?: () => void; notify: Notify; initialTab?: string
 }) {
   const { user } = useStaff()
+  const [dialog, ask] = useAsk()
   const [r, setR] = useState<ReportDetail | null>(null)
   const [tab, setTab] = useState(initialTab)
   const load = useCallback(() => {
@@ -325,13 +331,14 @@ export function ReportDrawer({ id, onClose, onOpenIssue, onChanged, notify, init
   }, [load])
 
   async function deleteReport() {
-    const reason = window.prompt(
-      'Delete this whole report and its photos permanently?\n\n'
-      + 'The public ledger keeps a "deleted" record with this reason and the final evidence hash. '
-      + 'If it is the only report of its pothole, the pothole is removed too.\n\nReason (required):',
-    )
+    const reason = await ask({
+      title: 'Delete this whole report?', danger: true, input: 'text', label: 'Reason (shown on the public ledger)', minLength: 5,
+      message: 'Its photos are removed permanently. The public ledger keeps a "deleted" note with this reason and the '
+        + 'final evidence hash. If it is the only report of its pothole, the pothole is removed too.',
+      picks: ['Duplicate test photo', 'Not a road photo', 'Contains personal information'],
+      confirm: 'Delete report',
+    })
     if (reason === null) return
-    if (reason.trim().length < 5) return notify('A reason of at least 5 characters is required', 'bad')
     try {
       const res = await admin.deleteReport(id, reason.trim())
       forgetPhotos(id)
@@ -378,7 +385,7 @@ export function ReportDrawer({ id, onClose, onOpenIssue, onChanged, notify, init
           </section>
           <section className="card">
             <h3>Detection</h3>
-            {r.severity_reasons.length ? <ul className="reasons">{r.severity_reasons.map((x) => <li key={x}>{x}</li>)}</ul> : <p className="small faint">No detection result stored.</p>}
+            {r.severity_reasons.length ? <ul className="reasons">{r.severity_reasons.map((x) => <li key={x}>{x.replace(/\s*->\s*/g, ': ')}</li>)}</ul> : <p className="small faint">No detection result stored.</p>}
           </section>
           <section className="card facts">
             <div><span>Routed to</span><strong className="small">{r.authority_name ?? 'No office'}</strong></div>
@@ -388,6 +395,7 @@ export function ReportDrawer({ id, onClose, onOpenIssue, onChanged, notify, init
           </section>
         </>
       ) : <EvidenceTab id={r.id} />}
+      {dialog}
     </Drawer>
   )
 }

@@ -108,7 +108,10 @@ export default function CitizenShell() {
           ))}
         </nav>
         <div className="c-bar-right">
-          <LiveChip />
+          <NavLink to="/how-it-works" className="icon-btn btn" title="How the AI works" aria-label="How the AI works">
+            <Icon name="psychology" />
+          </NavLink>
+          <LiveChip hideUntilLive />
           <Account />
         </div>
       </header>

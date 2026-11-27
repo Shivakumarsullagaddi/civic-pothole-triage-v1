@@ -42,8 +42,8 @@ def rules() -> dict:
     from app.lifecycle.transitions import SLA_DAYS
     from app.pipeline import severity
     from app.pipeline.cluster import MAX_RADIUS_M, MIN_RADIUS_M
-    from app.pipeline.trust import (ACCEPT_AT, REVIEW_AT, SCREEN_DEVICE_MILD_AREA, SCREEN_DEVICE_STRONG,
-                                    SCREEN_MILD, SCREEN_STRONG)
+    from app.pipeline.trust import (ACCEPT_AT, MANUAL_LOCATION_PENALTY, PHOTO_LOCATION_PENALTY, REVIEW_AT,
+                                    SCREEN_DEVICE_MILD_AREA, SCREEN_DEVICE_STRONG, SCREEN_MILD, SCREEN_STRONG)
     from app.switches import is_on
 
     s = get_settings()
@@ -61,6 +61,8 @@ def rules() -> dict:
         "screen_device_strong": list(SCREEN_DEVICE_STRONG),
         "screen_device_mild_area": SCREEN_DEVICE_MILD_AREA,
         "screen_moire": [SCREEN_MILD, SCREEN_STRONG],
+        "location_penalty": {"manual": MANUAL_LOCATION_PENALTY, "photo": PHOTO_LOCATION_PENALTY},
+        "repair_check_needs": "live GPS",
     }
 
 
@@ -102,6 +104,7 @@ def build_evidence(report, frames: list[bytes], detector) -> dict:
             "capture_source": report.capture_source,
             "captured_at": report.captured_at.isoformat() if report.captured_at else None,
             "gps_accuracy_m": report.gps_accuracy_m,
+            "location_source": report.location_source,
             "model": model_info(detector) if det.get("available") else None,
             "detections": {
                 "boxes_per_frame": [len(f.get("boxes", [])) for f in frames_det],

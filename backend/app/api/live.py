@@ -4,7 +4,7 @@ The server sends `event: change` whenever reports, potholes or their history cha
 then refetch what they show, so no page needs a Refresh button.
 
 Cost: one tiny "change cursor" query (counts and maxima) at most every 2 seconds, shared by
-every open connection. A stream closes itself after 5 minutes; the browser reconnects on its
+every open connection. A stream closes itself after ~1 minute; the browser reconnects on its
 own, so a Cloud Run instance is never held open forever by one tab.
 """
 
@@ -21,7 +21,7 @@ from app.db import engine
 router = APIRouter(tags=["live"])
 
 POLL_S = 2.0
-STREAM_S = 300
+STREAM_S = 55  # short streams: the browser reconnects in 3 s, and a reload or deploy never waits long
 PING_S = 20
 CURSOR_SQL = text("""
     SELECT (SELECT count(*) FROM report), (SELECT max(received_at) FROM report),

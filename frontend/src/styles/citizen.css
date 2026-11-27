@@ -64,11 +64,11 @@
 }
 
 /* ---- Report ---- */
-.ward-card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.ward-card { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 12px 14px; }
 .ward-icon { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); flex: none; }
 .ward-icon.bad { background: var(--red-soft); color: var(--red); }
 .ward-icon.muted { background: var(--surface-3); color: var(--text-3); }
-.ward-main { flex: 1; min-width: 0; }
+.ward-main { flex: 1 1 180px; min-width: 0; }
 .ward-title { font-weight: 700; font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ward-sub { font-size: 12.5px; color: var(--text-2); }
 .gps-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; padding: 4px 8px; border-radius: 999px; background: var(--surface-3); color: var(--text-2); white-space: nowrap; }
@@ -209,3 +209,27 @@ a.report-item:hover { text-decoration: none; background: #fbfcff; }
 .principle .ms { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); }
 .principle p { color: var(--text-2); font-size: 14px; }
 .numbers { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+
+/* Ledger tiles: a balanced 4 x 2 grid on desktop, 2 columns on phones */
+.c-main.wide .tiles { grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 900px) { .c-main.wide .tiles { grid-template-columns: repeat(4, 1fr); } }
+
+/* Pick-on-map (no GPS) */
+.picker { position: fixed; inset: 0; z-index: 150; background: var(--surface); display: grid; grid-template-rows: auto 1fr auto; }
+.picker-top { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.picker-search { position: relative; flex: 1; }
+.picker-search > .ms { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-3); }
+.picker-search input { padding-left: 40px; border-radius: 999px; }
+.picker-hits { position: absolute; left: 0; right: 0; top: calc(100% + 6px); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-2); padding: 6px; z-index: 5; display: grid; }
+.picker-hits button { justify-content: space-between; border-radius: 10px; }
+.picker-map { position: relative; }
+.picker-map .maplibregl-map { position: absolute; inset: 0; }
+.picker-pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%); color: var(--red); pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.35)); }
+.picker-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+button.gps-chip { min-height: 0; border: 0; cursor: pointer; }
+
+/* Long button labels wrap instead of widening the phone screen */
+.c-main .btn-lg { white-space: normal; text-align: center; }
+.c-main { overflow-x: clip; }
+
+.picker-bottom .btn-lg { white-space: nowrap; flex: none; }

@@ -60,6 +60,8 @@ SIGNAL_LABELS = {
     "outside_area": "Outside the GBA pilot area",
     "screen_recapture": "Photo of a screen",
     "screen_device": "Phone, laptop or TV screen in the photo",
+    "manual_location": "Location picked on the map (no GPS)",
+    "photo_location": "Location from the photo's own GPS",
     "burst_identical": "Live frames identical",
     "burst_mismatch": "Live frames from different scenes",
     "gallery_upload": "Gallery upload (unverified capture)",

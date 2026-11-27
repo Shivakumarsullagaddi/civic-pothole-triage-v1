@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, type ReportOut, type WardOut } from '../api/client'
 import BoxedPhotos, { type PhotoFrame } from '../components/BoxedPhotos'
@@ -6,6 +6,9 @@ import { useAntispoof } from '../components/SpoofSwitch'
 import { Hash, Icon, Meter, MrvChain, SeverityBadge, StatusPill, type MrvState } from '../components/ui'
 import { deviceId } from '../lib/device'
 import { pct } from '../lib/format'
+
+const LocationPicker = lazy(() => import('./LocationPicker'))
+const GPS_SLOW_MS = 10_000
 
 const BURST_FRAMES = 3
 const BURST_GAP_MS = 300
@@ -25,6 +28,8 @@ type DetectionInfo = {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+/** "covers 9.6% of the frame -> high" -> "covers 9.6% of the frame: high" */
+const readable = (s: string) => s.replace(/\s*->\s*/g, ': ')
 
 /** Grab the whole video frame (edge to edge, never cropped) as a JPEG. */
 function grabFrame(video: HTMLVideoElement, canvas: HTMLCanvasElement): Promise<Blob> {
@@ -141,6 +146,11 @@ export default function ReportScreen() {
   const [cameraError, setCameraError] = useState<string | null>(null)
   const [fix, setFix] = useState<Fix | null>(null)
   const [gpsError, setGpsError] = useState<string | null>(null)
+  // Location is asked for only when the person starts a report (camera, gallery or the button).
+  const [locOn, setLocOn] = useState(false)
+  const [gpsSlow, setGpsSlow] = useState(false)
+  const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null) // dropped by hand
+  const [picking, setPicking] = useState(false)
   const [shots, setShots] = useState<Shot[]>([])
   const [source, setSource] = useState<'camera' | 'upload'>('camera')
   const [step, setStep] = useState<Step>('capture')
@@ -153,8 +163,9 @@ export default function ReportScreen() {
   const lastLookup = useRef<{ lat: number; lng: number } | null>(null)
   const [spoof] = useAntispoof()
 
-  // GPS: watch continuously while the page is open.
+  // GPS: watch only after the person starts a report, and only while this screen is open.
   useEffect(() => {
+    if (!locOn) return
     if (!('geolocation' in navigator)) {
       setGpsError('This browser has no location access.')
       return
@@ -168,16 +179,29 @@ export default function ReportScreen() {
       { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },
     )
     return () => navigator.geolocation.clearWatch(id)
-  }, [])
+  }, [locOn])
+
+  // No fix after a while (indoors, laptop without Wi-Fi location): offer the map pin.
+  useEffect(() => {
+    if (!locOn || fix) return
+    const t = setTimeout(() => setGpsSlow(true), GPS_SLOW_MS)
+    return () => clearTimeout(t)
+  }, [locOn, fix])
+
+  // Live GPS wins over a hand-placed pin as soon as it arrives.
+  const where = fix ?? pin
+  const whereSource: 'gps' | 'manual' | null = fix ? 'gps' : pin ? 'manual' : null
 
   // Which ward will this go to? Look up again only after moving more than ~30 m.
   useEffect(() => {
-    if (!fix) return
+    if (!where) return
     const prev = lastLookup.current
-    if (prev && Math.abs(prev.lat - fix.lat) < 0.0003 && Math.abs(prev.lng - fix.lng) < 0.0003) return
-    lastLookup.current = { lat: fix.lat, lng: fix.lng }
-    api.wardAt(fix.lat, fix.lng).then(setWard).catch(() => setWard(undefined))
-  }, [fix])
+    if (prev && Math.abs(prev.lat - where.lat) < 0.0003 && Math.abs(prev.lng - where.lng) < 0.0003) return
+    lastLookup.current = { lat: where.lat, lng: where.lng }
+    api.wardAt(where.lat, where.lng).then(setWard).catch(() => setWard(undefined))
+  }, [where])
+
+  const startLocation = useCallback(() => setLocOn(true), [])
 
   const stopCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop())
@@ -196,6 +220,7 @@ export default function ReportScreen() {
   }, [step])
 
   async function startCamera() {
+    startLocation()
     if (startingRef.current) return
     startingRef.current = true
     setCameraError(null)
@@ -259,6 +284,7 @@ export default function ReportScreen() {
 
   function onUpload(files: FileList | null) {
     if (!files?.length) return
+    startLocation()
     stopCamera()
     setShots([...files].slice(0, BURST_FRAMES).map((f) => ({ blob: f, url: URL.createObjectURL(f) })))
     setSource('upload')
@@ -274,14 +300,21 @@ export default function ReportScreen() {
   }
 
   async function submit() {
-    if (!fix || !shots.length) return
+    if (!shots.length || (!where && source !== 'upload')) return
     setSubmitError(null)
     setStep('sending')
     const form = new FormData()
     shots.forEach((s, i) => form.append('frames', s.blob, `frame_${i}.jpg`))
-    form.append('lat', String(fix.lat))
-    form.append('lng', String(fix.lng))
-    form.append('accuracy_m', String(fix.accuracy))
+    if (fix) {
+      form.append('lat', String(fix.lat))
+      form.append('lng', String(fix.lng))
+      form.append('accuracy_m', String(fix.accuracy))
+      form.append('location_source', 'gps')
+    } else if (pin) {
+      form.append('lat', String(pin.lat))
+      form.append('lng', String(pin.lng))
+      form.append('location_source', 'manual')
+    } // else: a gallery photo without live location: the server uses the photo's own GPS
     form.append('captured_at', new Date().toISOString())
     form.append('device_id', deviceId())
     form.append('capture_source', source)
@@ -295,6 +328,7 @@ export default function ReportScreen() {
   }
 
   const gpsTone = !fix ? (gpsError ? 'bad' : '') : fix.accuracy <= 20 ? 'good' : fix.accuracy <= 50 ? 'warn' : 'bad'
+  const offerPin = !fix && (!locOn || gpsError !== null || gpsSlow || (submitError ?? '').startsWith('No location'))
   const det = (result?.detections ?? {}) as DetectionInfo
   const trust = (result?.trust_signals ?? {}) as TrustSummary
   const outcome = result ? OUTCOME[result.state] ?? OUTCOME.accepted : null
@@ -312,11 +346,11 @@ export default function ReportScreen() {
 
       {step !== 'result' && (
         <section className="card ward-card" aria-live="polite">
-          <span className={`ward-icon ${!fix ? (gpsError ? 'bad' : 'muted') : ward === null ? 'bad' : ''}`}>
-            <Icon name={fix ? 'location_on' : 'location_searching'} fill={!!fix} />
+          <span className={`ward-icon ${!where ? (gpsError ? 'bad' : 'muted') : ward === null ? 'bad' : ''}`}>
+            <Icon name={where ? 'location_on' : locOn ? 'location_searching' : 'location_off'} fill={!!where} />
           </span>
           <div className="ward-main">
-            {fix ? (
+            {where ? (
               <>
                 <div className="ward-title">
                   {ward ? `Ward ${ward.ward_no} · ${ward.name}` : ward === null ? 'Outside the GBA area' : 'Finding your ward…'}
@@ -326,14 +360,26 @@ export default function ReportScreen() {
                     : ward === null ? 'Reports here cannot be sent to a ward office.' : ''}
                 </div>
               </>
+            ) : !locOn ? (
+              <>
+                <div className="ward-title">Location is asked when you report</div>
+                <div className="ward-sub">Only the pothole’s spot is stored, never your movements.</div>
+              </>
             ) : (
               <>
-                <div className="ward-title">{gpsError ? 'Location unavailable' : 'Finding your location…'}</div>
-                <div className="ward-sub">{gpsError ?? 'Allow location so the report reaches the right office.'}</div>
+                <div className="ward-title">{gpsError ? 'Location unavailable' : gpsSlow ? 'Still finding your location…' : 'Finding your location…'}</div>
+                <div className="ward-sub">{gpsError ?? (gpsSlow ? 'No GPS fix yet. You can drop a pin on the map instead.' : 'Allow location so the report reaches the right office.')}</div>
               </>
             )}
           </div>
-          {fix && <span className={`gps-chip ${gpsTone}`}><Icon name="my_location" size={14} />±{Math.round(fix.accuracy)} m</span>}
+          {whereSource === 'gps' && fix && <span className={`gps-chip ${gpsTone}`}><Icon name="my_location" size={14} />±{Math.round(fix.accuracy)} m</span>}
+          {whereSource === 'manual' && (
+            <button className="gps-chip warn" onClick={() => setPicking(true)} title="Pin placed by hand: change it">
+              <Icon name="push_pin" size={14} />Pin · change
+            </button>
+          )}
+          {!where && !locOn && <button className="btn-sm btn-tonal" onClick={startLocation}><Icon name="my_location" size={16} />Use my location</button>}
+          {offerPin && !pin && <button className="btn-sm" onClick={() => setPicking(true)}><Icon name="push_pin" size={16} />Pick on map</button>}
         </section>
       )}
 
@@ -360,7 +406,7 @@ export default function ReportScreen() {
           <canvas ref={canvasRef} hidden />
           {cameraError && <p className="bad small">{cameraError}</p>}
           <div className="capture-bar">
-            <button className="btn-ghost btn-sm" onClick={() => uploadRef.current?.click()}>
+            <button className="btn-ghost btn-sm" onClick={() => { startLocation(); uploadRef.current?.click() }}>
               <Icon name="photo_library" size={18} /> Gallery
             </button>
             {cameraOn ? (
@@ -400,7 +446,17 @@ export default function ReportScreen() {
           {shots.length > 1 && (
             <div className="review-strip">{shots.map((s, i) => <img key={s.url} src={s.url} alt={`Frame ${i + 1}`} />)}</div>
           )}
-          {submitError && <div className="card callout bad small">{submitError}</div>}
+          {submitError && (
+            <div className="card callout bad small">
+              {submitError}
+              {submitError.startsWith('No location') && (
+                <div style={{ marginTop: 8 }}><button className="btn-sm" onClick={() => setPicking(true)}><Icon name="push_pin" size={16} />Pick on map</button></div>
+              )}
+            </div>
+          )}
+          {whereSource === 'manual' && (
+            <p className="tiny warn"><Icon name="push_pin" size={14} /> Location picked by hand: the report waits for one more confirmation, and it cannot confirm a repair.</p>
+          )}
           {step === 'sending' ? (
             <div className="card" role="status">
               <ol className="send-steps">
@@ -415,8 +471,8 @@ export default function ReportScreen() {
           ) : (
             <div className="row" style={{ display: 'grid', gridTemplateColumns: '1fr 2fr' }}>
               <button className="btn-lg" onClick={restart}><Icon name="replay" /> Retake</button>
-              <button className="btn-primary btn-lg" onClick={submit} disabled={!fix}>
-                <Icon name="send" /> {fix ? 'Send report' : 'Waiting for location…'}
+              <button className="btn-primary btn-lg" onClick={submit} disabled={!where && source !== 'upload'}>
+                <Icon name="send" /> {where ? 'Send report' : source === 'upload' ? 'Send (photo’s location)' : 'Waiting for location…'}
               </button>
             </div>
           )}
@@ -442,23 +498,22 @@ export default function ReportScreen() {
             </div>
           )}
 
-          {result.issue_id && (
-            <div className="card facts">
-              <div><span>Sent to</span><strong>{result.authority_name ?? 'No office (outside GBA)'}</strong></div>
-              <div><span>Ward</span><strong>{result.ward_name ?? '—'}</strong></div>
-              <div><span>Severity</span><SeverityBadge severity={result.severity} /></div>
-              <div><span>Status</span>{result.issue_status ? <StatusPill status={result.issue_status} /> : <span className="faint">—</span>}</div>
-              <div><span>Photo trust</span><Meter value={result.trust_score} label="Trust" /></div>
-            </div>
-          )}
-
           {result.state !== 'rejected' && (
             <div className="card">
               <h3>What the model saw</h3>
               <p className="small muted" style={{ marginBottom: 10 }}>
-                {det.severity_reasons?.length ? det.severity_reasons.join('; ') : 'Boxes show where the model found a pothole.'}
+                {det.severity_reasons?.length ? det.severity_reasons.map(readable).join(' · ') : 'Boxes show where the model found a pothole.'}
               </p>
               <BoxedPhotos frames={framesWithBoxes(shots, det)} bestFrame={det.best_frame} />
+            </div>
+          )}
+
+          {result.issue_id && (
+            <div className="card facts">
+              <div><span>Sent to</span><strong>{result.authority_name ?? 'No office (outside GBA)'}</strong></div>
+              <div><span>Severity</span><SeverityBadge severity={result.severity} /></div>
+              <div><span>Status</span>{result.issue_status ? <StatusPill status={result.issue_status} /> : <span className="faint">—</span>}</div>
+              <div><span>Photo trust</span><Meter value={result.trust_score} label="Trust" /></div>
             </div>
           )}
 
@@ -494,6 +549,15 @@ export default function ReportScreen() {
             )}
           </div>
         </section>
+      )}
+      {picking && (
+        <Suspense fallback={null}>
+          <LocationPicker start={where} onClose={() => setPicking(false)} onPick={(p) => {
+            setPin(p)
+            setPicking(false)
+            setSubmitError(null)
+          }} />
+        </Suspense>
       )}
     </main>
   )

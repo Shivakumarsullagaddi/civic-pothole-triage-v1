@@ -58,6 +58,7 @@ def _process(db: Session, storage: Storage, inp: ReportInput, detector: Detector
         location=point(inp.lat, inp.lng),
         gps_accuracy_m=inp.accuracy_m,
         capture_source=inp.capture_source,
+        location_source=inp.location_source,
         captured_at=inp.captured_at,
         phash=trust.phash,
         trust_score=trust.score,
@@ -124,7 +125,10 @@ def _process(db: Session, storage: Storage, inp: ReportInput, detector: Detector
                 report.trust_signals = signals
 
     # Repair verification: a photo at an issue the authority marked fixed (PLAN.md 5.3).
-    if fixed := find_claimed_fixed(db, inp.lat, inp.lng, inp.accuracy_m):
+    # Only a photo taken at the spot with live GPS can confirm or reopen a repair: a pin dropped
+    # from home, or an old gallery photo's GPS, must not close (or reopen) a pothole.
+    fixed = find_claimed_fixed(db, inp.lat, inp.lng, inp.accuracy_m) if inp.location_source == "gps" else None
+    if fixed:
         quality = measure(frames[best])
         sure = None if found is None else (found and confident)
         check = verify_repair(db, fixed, report, found, quality, settings.detection_mode == "enforce", sure)

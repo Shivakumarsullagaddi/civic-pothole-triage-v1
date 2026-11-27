@@ -1,6 +1,7 @@
 import json
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -39,6 +40,27 @@ def wards_geojson(db: Session = Depends(get_db)) -> Response:
     body = json.dumps({"type": "FeatureCollection", "features": features}, ensure_ascii=False)
     return Response(body, media_type="application/geo+json",
                     headers={"Cache-Control": "public, max-age=3600"})
+
+
+class WardHit(BaseModel):
+    ward_no: int
+    name: str
+    name_kn: str | None
+    corporation: str
+    lat: float
+    lng: float
+
+
+@router.get("/search", response_model=list[WardHit], summary="Find wards by name or number (for the map pin)")
+def search(q: str = Query(..., min_length=1, max_length=60), db: Session = Depends(get_db)) -> list[WardHit]:
+    q = q.strip()
+    point = func.ST_PointOnSurface(Ward.geom)
+    cond = Ward.name.ilike(f"%{q}%") | Ward.name_kn.ilike(f"%{q}%")
+    if q.isdigit():
+        cond = cond | (Ward.ward_no == int(q))
+    rows = db.execute(select(Ward.ward_no, Ward.name, Ward.name_kn, Ward.corporation, func.ST_Y(point), func.ST_X(point))
+                      .where(cond).order_by(func.length(Ward.name), Ward.corporation).limit(8)).all()
+    return [WardHit(ward_no=n, name=name, name_kn=kn, corporation=c, lat=la, lng=ln) for n, name, kn, c, la, ln in rows]
 
 
 @router.get("/lookup", response_model=WardOut, summary="Which ward and office handle this point?")

@@ -310,6 +310,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/wards/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find wards by name or number (for the map pin) */
+        get: operations["search_api_wards_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/wards/lookup": {
         parameters: {
             query?: never;
@@ -903,12 +920,18 @@ export interface components {
              * @description 1 to 3 full camera frames
              */
             frames: string[];
-            /** Lat */
-            lat: number;
-            /** Lng */
-            lng: number;
             /** Device Id */
             device_id: string;
+            /** Lat */
+            lat?: number | null;
+            /** Lng */
+            lng?: number | null;
+            /**
+             * Location Source
+             * @default gps
+             * @enum {string}
+             */
+            location_source: "gps" | "manual";
             /** Accuracy M */
             accuracy_m?: number | null;
             /** Captured At */
@@ -1423,6 +1446,11 @@ export interface components {
             /** Capture Source */
             capture_source: string;
             /**
+             * Location Source
+             * @default gps
+             */
+            location_source: string;
+            /**
              * Received At
              * Format: date-time
              */
@@ -1758,6 +1786,21 @@ export interface components {
             };
             /** Ward Data Version */
             ward_data_version: string;
+        };
+        /** WardHit */
+        WardHit: {
+            /** Ward No */
+            ward_no: number;
+            /** Name */
+            name: string;
+            /** Name Kn */
+            name_kn: string | null;
+            /** Corporation */
+            corporation: string;
+            /** Lat */
+            lat: number;
+            /** Lng */
+            lng: number;
         };
         /** WardOut */
         WardOut: {
@@ -2349,6 +2392,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    search_api_wards_search_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WardHit"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

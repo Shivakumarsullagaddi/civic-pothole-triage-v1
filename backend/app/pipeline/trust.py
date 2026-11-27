@@ -38,6 +38,10 @@ SCREEN_STRONG, SCREEN_MILD = 2.5, 2.0   # calibrated by tools/calibrate_screen.p
 # the min share of the frame for a penalty. Small devices far away are ignored.
 SCREEN_DEVICE_STRONG = (0.5, 0.15)
 SCREEN_DEVICE_MILD_AREA = 0.04
+# Location not from live GPS: a pin dropped by hand, or the photo's own EXIF GPS. Either way the
+# report is held until a second report or a person confirms it.
+MANUAL_LOCATION_PENALTY = 0.35
+PHOTO_LOCATION_PENALTY = 0.15
 TRAVEL_MIN_DIST_M = 1000   # only judge speed over real distances
 TRAVEL_MAX_MPS = 50        # 180 km/h
 UPLOAD_MAX_AGE = timedelta(days=7)
@@ -115,7 +119,12 @@ def gps_signals(db: Session, inp: ReportInput, now: datetime) -> list[Signal]:
     out = []
     if db.scalar(select(func.count()).select_from(Ward)) and find_ward(db, inp.lat, inp.lng) is None:
         out.append(Signal("outside_area", 1.0, "location is outside the GBA pilot area", hard=True))
-    if inp.accuracy_m is None:
+    if inp.location_source == "manual":
+        out.append(Signal("manual_location", MANUAL_LOCATION_PENALTY,
+                          "location picked by hand on the map (no GPS)"))
+    elif inp.location_source == "photo":
+        out.append(Signal("photo_location", PHOTO_LOCATION_PENALTY, "location taken from the photo's own GPS data"))
+    elif inp.accuracy_m is None:
         out.append(Signal("gps_accuracy", 0.15, "GPS accuracy not reported"))
     elif inp.accuracy_m > 200:
         out.append(Signal("gps_accuracy", 0.5, f"very poor GPS accuracy (±{inp.accuracy_m:.0f} m)"))

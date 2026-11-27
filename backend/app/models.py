@@ -105,6 +105,7 @@ class Report(Base):
     location = mapped_column(Geometry("POINT", srid=4326, spatial_index=True), nullable=False)
     gps_accuracy_m: Mapped[float | None] = mapped_column(Float)
     capture_source: Mapped[str] = mapped_column(String(20), default="camera")  # camera | upload
+    location_source: Mapped[str] = mapped_column(String(10), default="gps")  # gps | manual | photo
     captured_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     photo_uris: Mapped[list] = mapped_column(JSON, default=list)

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { admin, type Office, type User } from '../api/client'
+import { useAsk } from '../components/Ask'
 import { Icon, Toast, useToast } from '../components/ui'
 import { useStaff } from '../lib/auth'
 import { ago } from '../lib/format'
@@ -44,6 +45,7 @@ export default function Accounts() {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [toast, notify] = useToast()
+  const [dialog, ask] = useAsk()
 
   const load = useCallback(() => {
     admin.users().then(setUsers).catch((e: Error) => notify(e.message, 'bad'))
@@ -132,8 +134,10 @@ export default function Accounts() {
                         <Icon name="mail" size={16} />Reset email</button>
                     )}
                     {!u.is_demo && !u.firebase_linked && (
-                      <button className="btn-sm" onClick={() => {
-                        const pw = window.prompt(`Temporary password for ${u.email} (min 8 characters):`)
+                      <button className="btn-sm" onClick={async () => {
+                        const pw = await ask({ title: `Create a sign-in for ${u.name}`, input: 'password', minLength: 8,
+                          label: 'Temporary password', icon: 'key', confirm: 'Create sign-in',
+                          message: `${u.email} signs in with this password; share it privately. They can reset it from the sign-in page.` })
                         if (pw) act(() => admin.linkFirebase(u.id, pw), `Firebase sign-in created for ${u.email}`)
                       }}><Icon name="link" size={16} />Create sign-in</button>
                     )}
@@ -151,6 +155,7 @@ export default function Accounts() {
         </table>
       </div>
       <Toast toast={toast} />
+      {dialog}
     </div>
   )
 }
