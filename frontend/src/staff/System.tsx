@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, staff, type Health, type Versions } from '../api/client'
-import { Hash, Icon, LiveChip } from '../components/ui'
+import { SpoofSwitch, useAntispoof } from '../components/SpoofSwitch'
+import { Hash, Icon, LiveChip, Toast, useToast } from '../components/ui'
+import { useStaff } from '../lib/auth'
+import { when } from '../lib/format'
 
 function Check({ ok, title, detail }: { ok: boolean | null; title: string; detail: string }) {
   return (
@@ -18,6 +21,9 @@ export default function System() {
   const [health, setHealth] = useState<Health | null>(null)
   const [versions, setVersions] = useState<Versions | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const { user } = useStaff()
+  const [spoof] = useAntispoof()
+  const [toast, notify] = useToast()
   const [labels, setLabels] = useState<Awaited<ReturnType<typeof staff.labels>> | null>(null)
   const check = useCallback(() => {
     staff.labels().then(setLabels).catch(() => setLabels(null))
@@ -44,7 +50,29 @@ export default function System() {
                detail={health ? (health.model.loaded ? `${health.model.file} · ${health.model.mode} mode` : `Not loaded: ${health.model.error ?? 'unknown'}`) : '—'} />
         <Check ok={health?.auth ? health.auth.firebase : null} title="Firebase Authentication"
                detail={health?.auth ? (health.auth.firebase ? `ID tokens checked against Google's public keys · demo sign-in ${health.auth.demo_login ? 'ON' : 'off'}` : 'FIREBASE_PROJECT_ID not set') : '—'} />
+        <Check ok={health?.antispoof ? health.antispoof.screen_model.loaded : null} title="Fake-photo check (phone / laptop / TV detector)"
+               detail={health?.antispoof ? (health.antispoof.screen_model.loaded
+                 ? `${health.antispoof.screen_model.file} · ${health.antispoof.enabled ? 'ON' : 'OFF'} · plus moiré check`
+                 : `Not loaded: ${health.antispoof.screen_model.error ?? 'unknown'} (moiré check still runs)`) : '—'} />
       </div>
+
+      {spoof && (
+        <section className="card stack">
+          <div className="spread">
+            <div>
+              <h3 style={{ margin: 0 }}>Fake-photo check</h3>
+              <p className="small muted">Catches photos of a phone, laptop or TV screen: a local screen detector (~15 ms) plus the moiré check.
+                Switching it changes the rules version, so every evidence record shows which setting decided it.</p>
+            </div>
+            <SpoofSwitch canChange={user?.role === 'admin'} notify={notify} />
+          </div>
+          {spoof.history.length > 0 && (
+            <ul className="reasons small">
+              {spoof.history.map((h, i) => <li key={i}>{when(h.at)} · turned <strong>{h.enabled ? 'on' : 'off'}</strong> by {h.by}{h.reason ? `: ${h.reason}` : ''}</li>)}
+            </ul>
+          )}
+        </section>
+      )}
 
       {labels && (
         <section className="card stack">
@@ -90,6 +118,7 @@ export default function System() {
           <pre className="evidence-json">{JSON.stringify(versions.rules, null, 2)}</pre>
         </section>
       )}
+      <Toast toast={toast} />
     </div>
   )
 }

@@ -42,7 +42,9 @@ def rules() -> dict:
     from app.lifecycle.transitions import SLA_DAYS
     from app.pipeline import severity
     from app.pipeline.cluster import MAX_RADIUS_M, MIN_RADIUS_M
-    from app.pipeline.trust import ACCEPT_AT, REVIEW_AT
+    from app.pipeline.trust import (ACCEPT_AT, REVIEW_AT, SCREEN_DEVICE_MILD_AREA, SCREEN_DEVICE_STRONG,
+                                    SCREEN_MILD, SCREEN_STRONG)
+    from app.switches import is_on
 
     s = get_settings()
     return {
@@ -55,6 +57,10 @@ def rules() -> dict:
         "sla_days": {str(k or "unscored"): v for k, v in SLA_DAYS.items()},
         "merge_radius_m": [MIN_RADIUS_M, MAX_RADIUS_M],
         "severity_rules_sha256": sha256(inspect.getsource(severity).encode())[:16],
+        "antispoof": is_on("antispoof"),
+        "screen_device_strong": list(SCREEN_DEVICE_STRONG),
+        "screen_device_mild_area": SCREEN_DEVICE_MILD_AREA,
+        "screen_moire": [SCREEN_MILD, SCREEN_STRONG],
     }
 
 

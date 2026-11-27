@@ -21,7 +21,10 @@
 .s-nav .badge { margin-left: auto; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--red); color: #fff; font-size: 12px; display: grid; place-items: center; font-weight: 700; }
 .s-nav .badge.muted { background: var(--surface-3); color: var(--text-2); }
 .s-nav-label { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); padding: 14px 12px 4px; }
-.s-user { margin-top: auto; border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 10px; }
+.s-spoof { margin-top: auto; padding: 0 4px 8px; }
+.s-spoof .spoof-switch { width: 100%; justify-content: flex-start; }
+.s-spoof .spoof-knob { margin-left: auto; }
+.s-user { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 10px; }
 .s-user-row { display: flex; align-items: center; gap: 10px; padding: 0 6px; }
 .s-user-avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--primary); color: #fff; font-weight: 700; flex: none; }
 .s-user-avatar.demo { background: #b7791f; }

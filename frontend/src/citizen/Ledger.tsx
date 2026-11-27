@@ -71,6 +71,10 @@ export default function LedgerScreen() {
             <div><span>Decision rules</span><span className="mono small">{v.rules_version}</span></div>
             <div><span>Pothole confirmed at</span><span className="small">{pct(v.rules.accept_conf as number)} (median of 3 frames)</span></div>
             <div><span>Ward boundaries</span><span className="mono small">{v.ward_data_version}</span></div>
+            <div><span>Fake-photo check</span>
+              <span className={`pill ${v.rules.antispoof ? 'pill-good' : 'pill-bad'}`}>
+                <Icon name={v.rules.antispoof ? 'verified_user' : 'gpp_bad'} />{v.rules.antispoof ? 'On' : 'Off'}
+              </span></div>
           </div>
           <p className="tiny faint" style={{ marginTop: 10 }}>A change to any of these gets a new version, so every past decision can be replayed against what decided it.</p>
         </section>

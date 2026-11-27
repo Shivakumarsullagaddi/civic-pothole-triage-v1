@@ -683,6 +683,86 @@
         }
       }
     },
+    "/api/settings/antispoof": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Is the anti-spoofing check on?",
+        "operationId": "get_antispoof_api_settings_antispoof_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwitchState"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/settings/antispoof": {
+      "put": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Turn anti-spoofing on or off",
+        "operationId": "put_antispoof_api_admin_settings_antispoof_put",
+        "parameters": [
+          {
+            "name": "pt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwitchIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwitchState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/issues.geojson": {
       "get": {
         "tags": [
@@ -5223,6 +5303,106 @@
           "note"
         ],
         "title": "StepEvent"
+      },
+      "SwitchChange": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "by": {
+            "type": "string",
+            "title": "By"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "at",
+          "by",
+          "reason"
+        ],
+        "title": "SwitchChange"
+      },
+      "SwitchIn": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 5,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "reason"
+        ],
+        "title": "SwitchIn"
+      },
+      "SwitchState": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "rules_version": {
+            "type": "string",
+            "title": "Rules Version"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/SwitchChange"
+            },
+            "type": "array",
+            "title": "History"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "enabled",
+          "updated_at",
+          "rules_version",
+          "history"
+        ],
+        "title": "SwitchState"
       },
       "UserCreate": {
         "properties": {

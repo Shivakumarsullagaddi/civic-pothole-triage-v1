@@ -34,6 +34,10 @@ REVIEW_AT = 0.4
 PHASH_MATCH = 6            # Hamming distance (of 64 bits) for "same photo"
 SAME_PLACE_M = 30          # a matching photo within this distance, same device = resubmission
 SCREEN_STRONG, SCREEN_MILD = 2.5, 2.0   # calibrated by tools/calibrate_screen.py
+# Phone / laptop / TV detector: (min confidence, min share of the frame) for a hard reject, and
+# the min share of the frame for a penalty. Small devices far away are ignored.
+SCREEN_DEVICE_STRONG = (0.5, 0.15)
+SCREEN_DEVICE_MILD_AREA = 0.04
 TRAVEL_MIN_DIST_M = 1000   # only judge speed over real distances
 TRAVEL_MAX_MPS = 50        # 180 km/h
 UPLOAD_MAX_AGE = timedelta(days=7)
@@ -58,6 +62,8 @@ class TrustResult:
     signals: list[Signal] = field(default_factory=list)
     phash: str | None = None
     screen: float | None = None
+    screen_device: dict | None = None
+    antispoof: bool = True
 
     @property
     def reject_reason(self) -> str | None:
@@ -68,7 +74,8 @@ class TrustResult:
 
     def as_dict(self) -> dict:
         return {"score": round(self.score, 2), "signals": [s.as_dict() for s in self.signals],
-                "screen_score": None if self.screen is None else round(self.screen, 2)}
+                "screen_score": None if self.screen is None else round(self.screen, 2),
+                "screen_device": self.screen_device, "antispoof": self.antispoof}
 
 
 def phash_hex(data: bytes) -> str:
@@ -127,14 +134,39 @@ def gps_signals(db: Session, inp: ReportInput, now: datetime) -> list[Signal]:
     return out
 
 
-def capture_signals(inp: ReportInput, frames: list[np.ndarray], now: datetime) -> tuple[list[Signal], float]:
+def spoof_signals(frames: list[np.ndarray]) -> tuple[list[Signal], float, dict | None]:
+    """Is this a photo of a screen? Phone/laptop/TV detector on one frame + moire on all frames."""
+    from app.integrity.screen_device import get_screen_detector
+
     out = []
-    scores = [screen_score(f) for f in frames]
-    screen = max(scores)
+    screen = max(screen_score(f) for f in frames)
     if screen >= SCREEN_STRONG:
         out.append(Signal("screen_recapture", 0.5, f"looks like a photo of a screen (moire score {screen:.2f})"))
     elif screen >= SCREEN_MILD:
         out.append(Signal("screen_recapture", 0.25, f"possible photo of a screen (moire score {screen:.2f})"))
+
+    device_info = None
+    det = get_screen_detector()
+    if det is not None:
+        hits, ms = det.detect(frames[len(frames) // 2])  # the device is in every frame: one is enough
+        top = hits[0] if hits else None
+        device_info = {"ms": round(ms, 1), "hit": None if top is None else
+                       {"kind": top.kind, "score": round(top.score, 3), "area": round(top.area, 3)}}
+        if top and top.score >= SCREEN_DEVICE_STRONG[0] and top.area >= SCREEN_DEVICE_STRONG[1]:
+            out.append(Signal("screen_device", 1.0, f"the photo shows a {top.kind} screen, not the road "
+                                                    f"({top.score:.0%} sure, {top.area:.0%} of the frame)", hard=True))
+        elif top and top.area >= SCREEN_DEVICE_MILD_AREA:
+            out.append(Signal("screen_device", 0.35, f"a {top.kind} is visible in the photo "
+                                                     f"({top.score:.0%} sure, {top.area:.0%} of the frame)"))
+    return out, screen, device_info
+
+
+def capture_signals(inp: ReportInput, frames: list[np.ndarray], now: datetime,
+                    antispoof: bool = True) -> tuple[list[Signal], float | None, dict | None]:
+    out: list[Signal] = []
+    screen, device_info = None, None
+    if antispoof:
+        out, screen, device_info = spoof_signals(frames)
 
     if inp.capture_source == "camera":
         burst = check_burst(frames)
@@ -155,7 +187,7 @@ def capture_signals(inp: ReportInput, frames: list[np.ndarray], now: datetime) -
                 if d > EXIF_GPS_MISMATCH_M:
                     out.append(Signal("exif_gps_mismatch", 0.5,
                                       f"photo's own GPS is {d / 1000:.1f} km from the reported location"))
-    return out, screen
+    return out, screen, device_info
 
 
 def device_signal(device: Device | None) -> Signal | None:
@@ -180,7 +212,10 @@ def assess(db: Session, inp: ReportInput, frames: list[np.ndarray], device: Devi
     if s := reuse_signal(db, inp, hashes):
         signals.append(s)
     signals += gps_signals(db, inp, now)
-    cap, screen = capture_signals(inp, frames, now)
+    from app.switches import is_on
+
+    antispoof = is_on("antispoof")
+    cap, screen, device_info = capture_signals(inp, frames, now, antispoof)
     signals += cap
     if s := device_signal(device):
         signals.append(s)
@@ -191,4 +226,4 @@ def assess(db: Session, inp: ReportInput, frames: list[np.ndarray], device: Devi
         score = max(0.0, 1.0 - sum(s.penalty for s in signals))
     state = (ReportState.ACCEPTED if score >= ACCEPT_AT
              else ReportState.NEEDS_REVIEW if score >= REVIEW_AT else ReportState.REJECTED)
-    return TrustResult(score, state, signals, hashes[0], screen)
+    return TrustResult(score, state, signals, hashes[0], screen, device_info, antispoof)

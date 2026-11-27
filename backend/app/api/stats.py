@@ -59,6 +59,7 @@ SIGNAL_LABELS = {
     "duplicate_submission": "Same photo submitted twice",
     "outside_area": "Outside the GBA pilot area",
     "screen_recapture": "Photo of a screen",
+    "screen_device": "Phone, laptop or TV screen in the photo",
     "burst_identical": "Live frames identical",
     "burst_mismatch": "Live frames from different scenes",
     "gallery_upload": "Gallery upload (unverified capture)",

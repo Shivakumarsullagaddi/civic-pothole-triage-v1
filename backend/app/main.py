@@ -4,10 +4,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import accounts, authority, issues, live, mrv, reports, stats, wards
+from app.api import accounts, authority, issues, live, mrv, reports, settings, stats, wards
 from app.config import get_settings
 from app.db import SessionLocal, db_status, init_schema
+from app.integrity.screen_device import screen_detector_status
 from app.pipeline.detect import detector_status
+from app.switches import is_on
 
 log = logging.getLogger("app")
 
@@ -17,7 +19,10 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     if not settings.storage_bucket:
         settings.resolve(settings.photo_dir).mkdir(parents=True, exist_ok=True)
-    detector_status()  # load the model at startup, not on the first report
+    detector_status()  # load the models at startup, not on the first report
+    from app.integrity.screen_device import screen_detector_status
+
+    screen_detector_status()
     scheduler = None
     if db_status()["ok"]:
         init_schema()
@@ -60,6 +65,7 @@ app.include_router(reports.router)
 app.include_router(reports.my_router)
 app.include_router(mrv.router)
 app.include_router(live.router)
+app.include_router(settings.router)
 app.include_router(issues.router)
 app.include_router(wards.router)
 app.include_router(authority.router)
@@ -76,6 +82,7 @@ def health() -> dict:
         "database": db,
         "model": {**detector_status(), "mode": settings.detection_mode},
         "auth": {"firebase": bool(settings.firebase_project_id), "demo_login": settings.demo_login},
+        "antispoof": {"enabled": is_on("antispoof"), "screen_model": screen_detector_status()},
     }
 
 

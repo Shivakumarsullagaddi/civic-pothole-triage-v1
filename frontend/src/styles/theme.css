@@ -386,3 +386,14 @@ table.grid .num { text-align: right; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* Fake-photo (spoof) check switch */
+.spoof-switch { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 8px 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid transparent; }
+.spoof-switch.on { background: var(--teal-soft); color: #115e57; border-color: #b5e2da; }
+.spoof-switch.off { background: var(--red-soft); color: #a61b1b; border-color: #f5c2c2; }
+.spoof-switch:disabled { opacity: 1; cursor: default; }
+.spoof-switch:not(:disabled):hover { filter: brightness(0.97); }
+.spoof-knob { width: 34px; height: 20px; border-radius: 10px; background: currentColor; opacity: 0.9; position: relative; flex: none; }
+.spoof-knob span { position: absolute; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left 0.15s; }
+.spoof-switch.on .spoof-knob span { left: 16px; }
+.spoof-switch.off .spoof-knob span { left: 2px; }

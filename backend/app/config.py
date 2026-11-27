@@ -50,6 +50,8 @@ class Settings(BaseSettings):
     firebase_api_key: str = ""
     # One-click "Demo admin" / "Demo officer" sign-in for demos. Never enable on a real deployment.
     demo_login: bool = False
+    # Spoof check: COCO YOLO11n (phone / laptop / TV) exported to ONNX at 320 px.
+    screen_model_path: Path = Path("models/screen_yolo11n_coco_320.onnx")
     # Deterministic inference: a fixed ONNX Runtime thread count (0 = runtime default).
     ort_threads: int = 4
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, type ReportOut, type WardOut } from '../api/client'
 import BoxedPhotos, { type PhotoFrame } from '../components/BoxedPhotos'
+import { useAntispoof } from '../components/SpoofSwitch'
 import { Hash, Icon, Meter, MrvChain, SeverityBadge, StatusPill, type MrvState } from '../components/ui'
 import { deviceId } from '../lib/device'
 import { pct } from '../lib/format'
@@ -150,6 +151,7 @@ export default function ReportScreen() {
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [ward, setWard] = useState<WardOut | null | undefined>(undefined) // undefined = not looked up yet
   const lastLookup = useRef<{ lat: number; lng: number } | null>(null)
+  const [spoof] = useAntispoof()
 
   // GPS: watch continuously while the page is open.
   useEffect(() => {
@@ -373,6 +375,14 @@ export default function ReportScreen() {
               <span className="tip"><Icon name="wb_sunny" />Daylight helps</span>
               <span className="tip"><Icon name="lock" />Photos stay private</span>
             </div>
+          )}
+          {spoof && (
+            <p className={`tiny ${spoof.enabled ? 'faint' : 'warn'}`} style={{ textAlign: 'center' }}>
+              <Icon name={spoof.enabled ? 'verified_user' : 'gpp_bad'} size={14} />{' '}
+              {spoof.enabled
+                ? 'Fake-photo check on: photos of a phone or computer screen are not accepted.'
+                : 'Fake-photo check is switched off by the city right now.'}
+            </p>
           )}
         </>
       )}

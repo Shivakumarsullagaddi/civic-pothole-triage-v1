@@ -31,6 +31,7 @@ Both update live (Server-Sent Events): new reports and status changes appear wit
 | | |
 |---|---|
 | **Snap & send** | Live camera capture (3-frame burst) + GPS; the ward and its office are shown before sending. |
+| **Fake-photo check (on/off)** | A local phone/laptop/TV detector (COCO YOLO11n, ~15 ms on CPU) catches a pothole picture shown on a screen; a moiré check catches screens that fill the frame. Admins switch it with the shield toggle; every change is logged and changes the rules version. |
 | **Fake-report resistance** | Reused photos (perceptual hash), photos of screens (moiré), staged frames, impossible GPS and device history lower the trust score; unsure reports wait for a second, independent report. |
 | **Own AI detector** | YOLO11s trained on Kaggle, exported to ONNX, runs on a plain CPU with fixed settings. No external AI service. |
 | **Deterministic & replayable** | Fixed ONNX threads and settings, thresholds as versioned data (`rules-…` hash), model SHA-256 recorded. "Replay" re-runs the stored frames and shows whether the result is identical. |
@@ -122,8 +123,10 @@ Open `https://localhost:5173` for the citizen app and `https://localhost:5173/st
 **Demo admin** and **Demo officer** buttons; from there, add real staff under *Staff accounts*
 (this also creates their Firebase sign-in). API docs: `http://localhost:8000/docs`.
 
-The detector model (`backend/models/*.onnx`) is not stored in git; train it with
-`backend/tools/train_detector.py` or the Kaggle job in `kaggle/`, and set `MODEL_PATH`.
+The model files (`backend/models/*.onnx`) are not stored in git. Train the pothole detector with
+`backend/tools/train_detector.py` or the Kaggle job in `kaggle/` and set `MODEL_PATH`; export the
+fake-photo screen detector with `.venv-train\Scripts\python tools\export_screen_model.py`.
+Without it the moiré check still runs.
 
 ### One-off tools
 
@@ -154,6 +157,7 @@ $env:TEST_DATABASE_URL = "postgresql+psycopg://postgres:PASSWORD@localhost:5432/
 - Map tiles © OpenStreetMap contributors.
 - Training uses the Ultralytics library (AGPL-3.0); the app runs exported ONNX models with ONNX Runtime.
 - Face and number-plate detection for the staff blur uses the Haar cascades bundled with OpenCV.
+- The fake-photo screen detector is the COCO-pretrained YOLO11n from Ultralytics (AGPL-3.0), exported to ONNX.
 
 ## Team
 

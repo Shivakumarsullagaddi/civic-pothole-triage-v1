@@ -104,6 +104,16 @@ def db_client(fake_detector):
     from app.pipeline.detect import get_detector
 
     app.dependency_overrides[get_detector] = lambda: fake_detector
+    # The phone/laptop/TV spoof model is off by default in tests (tests plug in a fake one), and
+    # admin switches start from their defaults.
+    import app.integrity.screen_device as screen_device
+    from app.switches import forget_cache
+
+    forget_cache()
+    saved = (screen_device._det, screen_device._err)
+    screen_device._det, screen_device._err = None, "disabled in tests"
     with TestClient(app) as client:
         yield client
+    screen_device._det, screen_device._err = saved
+    forget_cache()
     app.dependency_overrides.clear()

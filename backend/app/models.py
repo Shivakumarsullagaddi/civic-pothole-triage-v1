@@ -179,3 +179,25 @@ class DeletedRecord(Base):
     reason: Mapped[str] = mapped_column(Text)
     final_record_sha256: Mapped[str | None] = mapped_column(String(64))
     evidence: Mapped[dict | None] = mapped_column(JSON)
+
+
+class AppSetting(Base):
+    """Runtime switches an admin can flip (e.g. anti-spoofing). Part of the versioned rules."""
+
+    __tablename__ = "app_setting"
+    key: Mapped[str] = mapped_column(String(50), primary_key=True)
+    value: Mapped[dict] = mapped_column(JSON)
+    updated_by: Mapped[str] = mapped_column(String(200), default="system")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SettingChange(Base):
+    """Every change of an AppSetting: who, when, why (public pages show it without the name)."""
+
+    __tablename__ = "setting_change"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(50), index=True)
+    value: Mapped[dict] = mapped_column(JSON)
+    actor: Mapped[str] = mapped_column(String(200))
+    reason: Mapped[str | None] = mapped_column(Text)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

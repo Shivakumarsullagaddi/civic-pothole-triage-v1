@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { staff } from '../api/client'
 import { Brand } from '../citizen/Shell'
-import { Icon, LiveChip } from '../components/ui'
+import { SpoofSwitch } from '../components/SpoofSwitch'
+import { Icon, LiveChip, Toast, useToast } from '../components/ui'
 import { useStaff } from '../lib/auth'
 import { useLive } from '../lib/live'
 
@@ -11,6 +12,7 @@ export default function StaffShell() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
+  const [toast, notify] = useToast()
   const [counts, setCounts] = useState<{ overdue: number; appeals: number }>({ overdue: 0, appeals: 0 })
 
   const loadCounts = useCallback(() => {
@@ -40,6 +42,9 @@ export default function StaffShell() {
           <Link to="/ledger" target="_blank"><Icon name="open_in_new" />Public ledger</Link>
           <Link to="/" target="_blank"><Icon name="smartphone" />Citizen app</Link>
         </nav>
+        <div className="s-spoof">
+          <SpoofSwitch canChange={isAdmin} notify={notify} />
+        </div>
         <div className="s-user">
           <div className="s-user-row">
             <span className={`s-user-avatar${user.is_demo ? ' demo' : ''}`}>{user.name.slice(0, 1).toUpperCase()}</span>
@@ -58,7 +63,7 @@ export default function StaffShell() {
         <div className="s-top">
           <button className="icon-btn" onClick={() => setOpen((v) => !v)} aria-label="Menu"><Icon name="menu" /></button>
           <Brand to="/staff" sub="Staff portal" />
-          <span style={{ marginLeft: 'auto' }}><LiveChip /></span>
+          <span style={{ marginLeft: 'auto' }} className="row"><SpoofSwitch canChange={isAdmin} notify={notify} compact /><LiveChip /></span>
         </div>
         {user.is_demo && (
           <div className="demo-banner">
@@ -68,6 +73,7 @@ export default function StaffShell() {
         )}
         <Outlet />
       </div>
+      <Toast toast={toast} />
     </div>
   )
 }

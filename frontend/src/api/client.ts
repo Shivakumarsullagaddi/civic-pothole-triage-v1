@@ -24,6 +24,7 @@ export type UserCreate = S['UserCreate']
 export type UserUpdate = S['UserUpdate']
 export type Office = S['AuthorityOut']
 export type AuthConfig = S['AuthConfig']
+export type SwitchState = S['SwitchState']
 export type StatusAction = 'acknowledge' | 'claim_fixed' | 'dismiss'
 
 export type WardProps = { ward_no: number; name: string; name_kn: string | null; corporation: string; zone: string | null }
@@ -35,6 +36,7 @@ export type Health = {
   database: { ok: boolean; postgis?: string; error?: string; detail?: string }
   model: { loaded: boolean; mode?: string; file?: string; sha256?: string; error?: string; pothole_classes?: string[] }
   auth?: { firebase: boolean; demo_login: boolean }
+  antispoof?: { enabled: boolean; screen_model: { loaded: boolean; file?: string; error?: string } }
 }
 
 async function json<T>(res: Response): Promise<T> {
@@ -79,6 +81,7 @@ export const api = {
   issueMrv: (id: string) => get<IssueMRV>(`/api/issues/${id}/mrv`),
   ledger: (limit = 60) => get<Ledger>(`/api/ledger?limit=${limit}`),
   versions: () => get<Versions>('/api/mrv/versions'),
+  antispoof: () => get<SwitchState>('/api/settings/antispoof'),
   wards: () => get<GeoJSON.FeatureCollection<GeoJSON.Geometry, WardProps>>('/api/wards.geojson'),
   wardAt: (lat: number, lng: number) =>
     fetch(`/api/wards/lookup?lat=${lat}&lng=${lng}`).then((r) => (r.status === 404 ? null : json<WardOut>(r))),
@@ -131,6 +134,8 @@ export const admin = {
   linkFirebase: (id: number, password: string) => send<User>(`/api/admin/users/${id}/firebase`, { password }),
   sendReset: (id: number) => send<void>(`/api/admin/users/${id}/reset`),
   offices: (q: string) => get<Office[]>(`/api/admin/authorities?q=${encodeURIComponent(q)}`),
+  setAntispoof: (enabled: boolean, reason: string) =>
+    send<SwitchState>('/api/admin/settings/antispoof', { enabled, reason }, 'PUT'),
   escalate: () => send<{ overdue: number; moved_up: number; at_top: number }>('/api/admin/escalate'),
   deletePhoto: (reportId: string, index: number) =>
     send<{ remaining_photos: number }>(`/api/admin/reports/${reportId}/frames/${index}`, undefined, 'DELETE'),
