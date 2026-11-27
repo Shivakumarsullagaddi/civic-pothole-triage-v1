@@ -77,13 +77,12 @@ def ap50(scored: list[tuple[float, bool]], n_truth: int) -> float:
     return float(np.sum((mrec[idx + 1] - mrec[idx]) * mpre[idx + 1]))
 
 
-def evaluate(model_path: Path, data: Path, split: str, limit: int | None) -> None:
-    det = Detector(model_path, conf=min(THRESHOLDS))
+def measure(det: Detector, data: Path, split: str, limit: int | None = None) -> dict:
+    """Run a detector over one split. Returns raw results for any threshold (used by the gate)."""
     images = sorted((data / "images" / split).glob("*.jpg"))[:limit]
-    scored, n_truth, times = [], 0, []
-    per_image = []  # (best_score, has_pothole)
+    scored, n_truth, times, per_image = [], 0, [], []  # per_image: (best_score, has_pothole)
     for img_path in images:
-        img = cv2.imread(str(img_path))
+        img = cv2.imread(str(img_path))  # the whole frame, as the app sees it
         h, w = img.shape[:2]
         truth = load_truth(data / "labels" / split / (img_path.stem + ".txt"), w, h)
         result = det.detect(img)
@@ -91,24 +90,40 @@ def evaluate(model_path: Path, data: Path, split: str, limit: int | None) -> Non
         n_truth += len(truth)
         scored += match(result.boxes, truth)
         per_image.append((result.best_score, len(truth) > 0))
+    return {"images": len(images), "scored": scored, "n_truth": n_truth, "times": times[3:] or times,
+            "per_image": per_image}
 
-    times = times[3:] or times  # drop warm-up
-    pos = sum(1 for _, t in per_image if t)
-    print(f"\n=== {model_path.name}  ({split}: {len(images)} images, {pos} with potholes, {n_truth} boxes)")
+
+def at_threshold(raw: dict, t: float) -> dict:
+    """Image- and box-level numbers at one confidence threshold."""
+    per_image, scored, n_truth = raw["per_image"], raw["scored"], raw["n_truth"]
+    pos = sum(1 for _, y in per_image if y)
+    neg = len(per_image) - pos
+    tp = sum(1 for s, y in per_image if s >= t and y)
+    fp = sum(1 for s, y in per_image if s >= t and not y)
+    fn = sum(1 for s, y in per_image if s < t and y)
+    btp = sum(1 for s, hit in scored if s >= t and hit)
+    bfp = sum(1 for s, hit in scored if s >= t and not hit)
+    p, r = tp / max(tp + fp, 1), tp / max(tp + fn, 1)
+    return {"img_precision": p, "img_recall": r, "img_f1": 2 * p * r / max(p + r, 1e-9),
+            "box_precision": btp / max(btp + bfp, 1), "box_recall": btp / max(n_truth, 1),
+            "false_alarm_images": fp, "negatives": neg, "positives": pos,
+            "neg_false_alarm_rate": fp / neg if neg else 0.0}
+
+
+def evaluate(model_path: Path, data: Path, split: str, limit: int | None) -> None:
+    det = Detector(model_path, conf=min(THRESHOLDS))
+    raw = measure(det, data, split, limit)
+    pos = sum(1 for _, t in raw["per_image"] if t)
+    print(f"\n=== {model_path.name}  ({split}: {raw['images']} images, {pos} with potholes, {raw['n_truth']} boxes)")
     print(f"pothole classes used: {[det.names[i] for i in det.class_ids]}   input {det.size}px")
-    print(f"speed: median {statistics.median(times):.0f} ms, p90 {np.percentile(times, 90):.0f} ms per image (CPU)")
-    print(f"box AP50: {ap50(scored, n_truth):.3f}")
+    print(f"speed: median {statistics.median(raw['times']):.0f} ms, p90 {np.percentile(raw['times'], 90):.0f} ms per image (CPU)")
+    print(f"box AP50: {ap50(raw['scored'], raw['n_truth']):.3f}")
     print(f"{'conf':>5} | {'img P':>6} {'img R':>6} {'img F1':>6} | {'box P':>6} {'box R':>6} | false-alarm images")
     for t in THRESHOLDS:
-        tp = sum(1 for s, y in per_image if s >= t and y)
-        fp = sum(1 for s, y in per_image if s >= t and not y)
-        fn = sum(1 for s, y in per_image if s < t and y)
-        p, r = tp / max(tp + fp, 1), tp / max(tp + fn, 1)
-        f1 = 2 * p * r / max(p + r, 1e-9)
-        btp = sum(1 for s, hit in scored if s >= t and hit)
-        bfp = sum(1 for s, hit in scored if s >= t and not hit)
-        print(f"{t:5.2f} | {p:6.3f} {r:6.3f} {f1:6.3f} | {btp / max(btp + bfp, 1):6.3f} {btp / max(n_truth, 1):6.3f} | "
-              f"{fp} of {len(per_image) - pos}")
+        m = at_threshold(raw, t)
+        print(f"{t:5.2f} | {m['img_precision']:6.3f} {m['img_recall']:6.3f} {m['img_f1']:6.3f} | "
+              f"{m['box_precision']:6.3f} {m['box_recall']:6.3f} | {m['false_alarm_images']} of {m['negatives']}")
 
 
 def main() -> None:

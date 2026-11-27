@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     firebase_api_key: str = ""
     # One-click "Demo admin" / "Demo officer" sign-in for demos. Never enable on a real deployment.
     demo_login: bool = False
+    # Shadow mode: a candidate model that runs beside the live one and only records whether it
+    # agrees (in detections["shadow"]). It never decides anything. Empty = off.
+    shadow_model_path: str = ""
     # Spoof check: COCO YOLO11n (phone / laptop / TV) exported to ONNX at 320 px.
     screen_model_path: Path = Path("models/screen_yolo11n_coco_320.onnx")
     # Deterministic inference: a fixed ONNX Runtime thread count (0 = runtime default).

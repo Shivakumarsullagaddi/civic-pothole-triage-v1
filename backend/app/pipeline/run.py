@@ -10,7 +10,7 @@ from app.models import Device, Report
 from app.mrv import build_evidence
 from app.lifecycle.repair import find_claimed_fixed, verify_repair
 from app.pipeline.cluster import attach_to_issue, point
-from app.pipeline.detect import Detection, Detector, decode_image
+from app.pipeline.detect import Detection, Detector, decode_image, get_shadow_detector
 from app.pipeline.ingest import ReportInput
 from app.pipeline.severity import score_severity
 from app.pipeline.trust import assess
@@ -110,6 +110,15 @@ def _process(db: Session, storage: Storage, inp: ReportInput, detector: Detector
         confident = burst_score >= settings.accept_conf
         report.detections["burst_score"] = round(burst_score, 4)
         report.detections["confident"] = confident
+        # Shadow mode: the candidate model sees the same full frames; it only records agreement.
+        if (shadow := get_shadow_detector()) is not None:
+            sres = [shadow.detect(f) for f in frames]
+            s_burst = statistics.median(r.best_score for r in sres)
+            s_found, s_confident = any(r.boxes for r in sres), s_burst >= settings.accept_conf
+            report.detections["shadow"] = {
+                "model": shadow.path.name, "sha256": shadow.sha256, "burst_score": round(s_burst, 4),
+                "found": s_found, "confident": s_confident,
+                "agrees": s_found == bool(results[best].boxes) and s_confident == confident}
         if settings.detection_mode == "enforce":
             if not found:
                 report.state = ReportState.NO_DAMAGE

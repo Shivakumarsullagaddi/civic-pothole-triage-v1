@@ -169,6 +169,27 @@ def get_detector() -> Detector | None:
     return _detector
 
 
+_shadow: Detector | None = None
+_shadow_error: str | None = None
+
+
+def get_shadow_detector() -> Detector | None:
+    """The candidate model for shadow mode (SHADOW_MODEL_PATH), or None when shadow mode is off."""
+    global _shadow, _shadow_error
+    from app.config import get_settings
+
+    settings = get_settings()
+    if not settings.shadow_model_path:
+        return None
+    if _shadow is None and _shadow_error is None:
+        try:
+            _shadow = Detector(settings.resolve(Path(settings.shadow_model_path)), conf=settings.detector_conf,
+                               threads=settings.ort_threads)
+        except Exception as exc:  # noqa: BLE001 - shadow mode must never break reporting
+            _shadow_error = f"{type(exc).__name__}: {exc}"
+    return _shadow
+
+
 def detector_status() -> dict:
     det = get_detector()
     if det is None:

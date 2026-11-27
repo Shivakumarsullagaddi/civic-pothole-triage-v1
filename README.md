@@ -142,12 +142,46 @@ The export writes `data/labels/<version>/manifest.jsonl` and `summary.json`: one
 labelled report, pointing at the full original frames by storage key and SHA-256. Pothole
 labels carry the model's boxes as pseudo-boxes marked `needs_box_review`.
 
+## Evaluation and replay harness
+
+A model decides only after it passes the release gate. Every check uses the complete original
+frames (never crops).
+
+```powershell
+cd backend
+# 1. Release gate: fixed test sets and versioned thresholds in harness/gates.json (exit 1 = must not ship)
+.venv\Scripts\python tools\harness.py gate models\candidate.onnx --baseline models\pothole_y11s_v2_640.onnx
+# 2. Bulk replay: re-run stored reports; shows every decision a candidate would change,
+#    and with --strict proves that reports decided by the live model replay identically
+.venv\Scripts\python tools\harness.py replay --since-days 30 --strict
+.venv\Scripts\python tools\harness.py replay --model models\candidate.onnx
+# 3. Shadow mode: set SHADOW_MODEL_PATH=models\candidate.onnx; the candidate runs beside the live
+#    model on real reports and only records agreement. Then summarise:
+.venv\Scripts\python tools\harness.py shadow
+```
+
+| Gate (at the 45% confirm level) | Limit | Live model |
+|---|---|---|
+| Close-up potholes confirmed | ≥ 0.68 | 0.707 |
+| Pothole-free close-ups wrongly confirmed | ≤ 0.07 | 0.058 |
+| Close-up box AP50 | ≥ 0.65 | 0.683 |
+| Dashcam potholes confirmed (India) | ≥ 0.37 | 0.393 |
+| Lane markings and manholes wrongly flagged | ≤ 0.025 | 0.018 |
+
+Note: the validation mAP50 of 0.685 is dominated by close-up photos; on Indian dashcam footage the
+box-level AP50 is 0.389, which is why dashcam recall has its own gate.
+
+CI (`.github/workflows/ci.yml`) runs the backend tests against a real PostGIS database and the
+frontend type-check, lint, unit tests and build on every push. The release gate needs the model
+files and test images, which are not in git, so it runs locally.
+
 ## Tests
 
 ```powershell
 cd backend
 $env:TEST_DATABASE_URL = "postgresql+psycopg://postgres:PASSWORD@localhost:5432/pothole_test"  # never the app DB
 .venv\Scripts\python -m pytest -q
+cd ..\frontend; npm test   # frontend unit tests (Vitest)
 ```
 
 ## Data sources and licence notices
