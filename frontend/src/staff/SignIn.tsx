@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { Brand } from '../citizen/Shell'
 import { Icon } from '../components/ui'
 import { useStaff } from '../lib/auth'
@@ -8,7 +8,6 @@ import { authMessage, firebaseConfigured, staffPasswordReset } from '../lib/fire
 export default function StaffSignIn() {
   const { user, config, signIn, demo } = useStaff()
   const [params] = useSearchParams()
-  const navigate = useNavigate()
   const next = params.get('next') || '/staff'
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -17,15 +16,15 @@ export default function StaffSignIn() {
   const [info, setInfo] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
 
-  if (user) return <Navigate to={next} replace />
+  // Never send someone to a page their role cannot open (e.g. an officer to Staff accounts).
+  if (user) return <Navigate to={next.startsWith('/staff/accounts') && user.role !== 'admin' ? '/staff' : next} replace />
 
   async function run(label: string, fn: () => Promise<unknown>) {
     setBusy(label)
     setError(null)
     setInfo(null)
     try {
-      await fn()
-      navigate(next, { replace: true })
+      await fn() // signed in: the redirect above runs on the next render
     } catch (e) {
       setError(authMessage(e))
     } finally {

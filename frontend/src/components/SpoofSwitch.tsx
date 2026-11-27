@@ -76,6 +76,7 @@ export function SpoofSwitch({ canChange, notify, compact = false }: {
       className={`spoof-switch ${on ? 'on' : 'off'}`}
       role="switch"
       aria-checked={on}
+      aria-label={`Fake-photo check: ${on ? 'on' : 'off'}`}
       disabled={!canChange || busy}
       title={canChange ? `${title}. Click to turn ${on ? 'off' : 'on'}.` : `${title}. Only admins can change this.`}
       onClick={canChange ? flip : undefined}

@@ -20,7 +20,7 @@
 .brand-mark { width: 34px; height: 34px; border-radius: 10px; background: var(--primary); color: #fff; display: grid; place-items: center; flex: none; }
 .brand-name { font-weight: 700; font-size: 17px; letter-spacing: -0.01em; line-height: 1.1; }
 .brand-name b { color: var(--primary); }
-.brand-sub { font-size: 11.5px; color: var(--text-3); line-height: 1.2; }
+.brand-sub { font-size: 12px; color: var(--text-3); line-height: 1.2; }
 .c-bar-links { display: none; gap: 4px; margin-left: 20px; }
 .c-bar-links a { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; color: var(--text-2); font-weight: 500; font-size: 14px; }
 .c-bar-links a:hover { background: var(--surface-3); text-decoration: none; }
@@ -246,4 +246,19 @@ button.gps-chip { min-height: 0; border: 0; cursor: pointer; }
 @media (max-width: 899px) {
   /* the capture bar stays above the bottom navigation on phones */
   .viewfinder { max-height: max(260px, calc(100dvh - 520px)); aspect-ratio: auto; height: max(260px, calc(100dvh - 520px)); }
+}
+
+/* The logo never wraps: the subtitle is cut with an ellipsis (longer in Kannada) */
+.c-bar .brand-name { white-space: nowrap; }
+.c-bar .brand-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+@media (max-width: 400px) { .c-bar .brand-sub { max-width: 96px; } }
+.c-bar .brand { flex: 0 1 auto; overflow: hidden; }
+.c-bar .brand > span:last-child { min-width: 0; overflow: hidden; }
+.c-bar-right { flex: none; }
+.map-legend.show { display: grid; }
+@media (min-width: 900px) { .map-legend-btn { display: none; } }
+@media (max-width: 419px) { .c-bar .brand-sub { display: none; } }
+.brand-sub { display: block; }
+@media (max-width: 419px) {
+  .c-bar .live { gap: 0; padding: 0 8px; min-height: 28px; font-size: 0; } /* just the green dot on small phones */
 }

@@ -5,11 +5,13 @@ import { DeadlineBar, Empty, Icon, LiveChip, SeverityBadge, StatusPill, Toast, u
 import { useStaff } from '../lib/auth'
 import { ago, when, wardLabel } from '../lib/format'
 import { useLive } from '../lib/live'
+import { useCompact } from '../lib/useMedia'
 import { IssueDrawer, ReportDrawer } from './Drawers'
 
 const SEVERITY_RANK: Record<string, number> = { critical: 4, high: 3, medium: 2, low: 1 }
 type Filter = 'all' | 'overdue' | 'escalated' | 'unverified' | 'claimed_fixed'
-type Sort = 'deadline' | 'activity' | 'severity' | 'reports'
+type Sort = 'deadline' | 'nearest' | 'activity' | 'severity' | 'reports'
+type Here = { lat: number; lng: number }
 export type Open = { kind: 'issue' | 'report'; id: string } | null
 
 export function matches(q: string, ...fields: (string | number | null | undefined)[]) {
@@ -20,6 +22,49 @@ export function matches(q: string, ...fields: (string | number | null | undefine
 
 const isEscalated = (i: IssueRow) => i.escalation_level > 0 && i.status !== 'claimed_fixed'
 
+/** Straight-line distance in metres (haversine). */
+function metres(a: Here, b: Here): number {
+  const r = Math.PI / 180
+  const h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2
+    + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lng - a.lng) * r) / 2) ** 2
+  return 2 * 6371000 * Math.asin(Math.sqrt(h))
+}
+const distText = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`)
+
+const CAN_ACK = ['open', 'escalated', 'reopened']
+const directions = (i: { lat: number; lng: number }) => `https://www.openstreetmap.org/directions?to=${i.lat}%2C${i.lng}`
+
+function IssueCard({ i, here, selected, busy, onOpen, onAck }: {
+  i: IssueRow; here: Here | null; selected: boolean; busy: boolean; onOpen: () => void; onAck: () => void
+}) {
+  return (
+    <article className={`w-card${i.overdue ? ' overdue' : ''}${selected ? ' selected' : ''}`}>
+    <button className="w-main" onClick={onOpen} aria-label={`Open pothole: ${wardLabel(i)}`}>
+      <Thumb reportId={i.latest_report_id} size={64} />
+      <span className="w-body">
+        <span className="w-title">{wardLabel(i)}</span>
+        <span className="w-sub">{i.corporation ? `${i.corporation} · ` : ''}{i.authority_name ?? 'no office'}</span>
+        <span className="w-pills"><StatusPill status={i.status} />{i.severity && <SeverityBadge severity={i.severity} />}</span>
+        <DeadlineBar opened={i.opened_at} due={i.due_at} overdue={i.overdue} status={i.status} />
+        <span className="w-foot">
+          <span><Icon name="photo_camera" />{i.report_count} {i.report_count === 1 ? 'report' : 'reports'}</span>
+          <span title={when(i.last_activity_at)}><Icon name="schedule" />{ago(i.last_activity_at)}</span>
+          {here && <span><Icon name="near_me" />{distText(metres(here, i))}</span>}
+        </span>
+      </span>
+    </button>
+    <div className="w-actions">
+      <a className="btn btn-sm" href={directions(i)} target="_blank" rel="noreferrer"><Icon name="directions" size={18} />Directions</a>
+      {CAN_ACK.includes(i.status) && (
+        <button className="btn-sm btn-tonal" disabled={busy} onClick={onAck} title="Tell the citizen the office has seen it (shown on the public record)">
+          <Icon name="visibility" size={18} />{busy ? 'Saving…' : 'Acknowledge'}
+        </button>
+      )}
+    </div>
+    </article>
+  )
+}
+
 export default function Queue() {
   const { user } = useStaff()
   const [issues, setIssues] = useState<IssueRow[] | null>(null)
@@ -29,6 +74,33 @@ export default function Queue() {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState<Open>(null)
   const [toast, notify] = useToast()
+  const [here, setHere] = useState<Here | null>(null)
+  const [acking, setAcking] = useState<string | null>(null)
+
+  async function acknowledge(i: IssueRow) {
+    setAcking(i.id)
+    try {
+      await staff.act(i.id, 'acknowledge', null)
+      notify(`Acknowledged: ${wardLabel(i)}`)
+      load()
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Could not acknowledge', 'bad')
+    } finally {
+      setAcking(null)
+    }
+  }
+  const compact = useCompact()
+
+  function chooseSort(next: Sort) {
+    if (next !== 'nearest' || here) return setSort(next)
+    if (!('geolocation' in navigator)) return notify('This device cannot share its location', 'bad')
+    setSort('nearest')
+    navigator.geolocation.getCurrentPosition(
+      (p) => setHere({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => { setSort('deadline'); notify('Location not shared, so the queue stays deadline first', 'bad') },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+    )
+  }
 
   const load = useCallback(() => {
     staff.issues().then((i) => { setIssues(i); setError(null) }).catch((e: Error) => setError(e.message))
@@ -59,11 +131,12 @@ export default function Queue() {
     // "unverified" (clock not started) sink below them.
     const tier = (i: IssueRow) => (i.status === 'claimed_fixed' ? 2 : i.status === 'unverified' ? 1 : 0)
     return [...list].sort((a, b) =>
-      sort === 'deadline' ? tier(a) - tier(b) || t(a.due_at) - t(b.due_at)
+      sort === 'deadline' || (sort === 'nearest' && !here) ? tier(a) - tier(b) || t(a.due_at) - t(b.due_at)
+        : sort === 'nearest' ? metres(here!, a) - metres(here!, b)
         : sort === 'activity' ? t(b.last_activity_at) - t(a.last_activity_at)
           : sort === 'severity' ? (SEVERITY_RANK[b.severity ?? ''] ?? 0) - (SEVERITY_RANK[a.severity ?? ''] ?? 0)
             : b.report_count - a.report_count)
-  }, [issues, filter, query, sort])
+  }, [issues, filter, query, sort, here])
 
   async function escalateNow() {
     try {
@@ -97,7 +170,7 @@ export default function Queue() {
       </header>
       {error && <div className="card callout bad small">{error}</div>}
 
-      <div className="metric-cards" role="tablist" aria-label="Filter">
+      <div className="metric-cards fade-x" role="tablist" aria-label="Filter">
         {cards.map((c) => (
           <button key={c.key} role="tab" aria-selected={filter === c.key} className={`metric ${c.tone}${filter === c.key ? ' active' : ''}`} onClick={() => setFilter(c.key)}>
             <span className="metric-label"><Icon name={c.icon} />{c.label}</span>
@@ -109,15 +182,30 @@ export default function Queue() {
 
       <div className="toolbar">
         <label className="search"><Icon name="search" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search ward, corporation, office, status…" aria-label="Search" /></label>
-        <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort">
+        <select value={sort} onChange={(e) => chooseSort(e.target.value as Sort)} aria-label="Sort">
           <option value="deadline">Deadline first</option>
+          <option value="nearest">Nearest first</option>
           <option value="activity">Latest activity</option>
           <option value="severity">Most severe</option>
           <option value="reports">Most reports</option>
         </select>
+        <button className={`btn-sm${sort === 'nearest' ? ' btn-tonal' : ''}`} aria-pressed={sort === 'nearest'}
+                onClick={() => chooseSort(sort === 'nearest' ? 'deadline' : 'nearest')} title="Sort by distance from you (asks for your location once)">
+          <Icon name="near_me" size={18} />Nearest
+        </button>
         <span className="small faint">{rows.length} shown</span>
       </div>
 
+      {compact ? (
+        <div className="w-list">
+          {!issues && [0, 1, 2].map((k) => <div key={k} className="skeleton" style={{ height: 132, borderRadius: 14 }} />)}
+          {rows.map((i) => (
+            <IssueCard key={i.id} i={i} here={sort === 'nearest' ? here : null} selected={open?.kind === 'issue' && open.id === i.id}
+                       busy={acking === i.id} onOpen={() => setOpen({ kind: 'issue', id: i.id })} onAck={() => acknowledge(i)} />
+          ))}
+          {issues && rows.length === 0 && <div className="card"><Empty icon="task_alt" title="Nothing here">{query || filter !== 'all' ? 'Try clearing the search or filter.' : 'No open potholes.'}</Empty></div>}
+        </div>
+      ) : (
       <div className="table-wrap">
         <table className="grid">
           <thead>
@@ -132,7 +220,7 @@ export default function Queue() {
                 <td><div className="stack" style={{ gap: 4 }}><StatusPill status={i.status} /><SeverityBadge severity={i.severity} /></div></td>
                 <td>
                   <div className="cell-main">{wardLabel(i)}</div>
-                  <div className="cell-sub">{i.corporation ? `${i.corporation} · ` : ''}{i.authority_name ?? 'no office'}</div>
+                  <div className="cell-sub">{i.corporation ? `${i.corporation} · ` : ''}{i.authority_name ?? 'no office'}{sort === 'nearest' && here ? ` · ${distText(metres(here, i))} away` : ''}</div>
                 </td>
                 <td><DeadlineBar opened={i.opened_at} due={i.due_at} overdue={i.overdue} status={i.status} /></td>
                 <td className="num"><strong>{i.report_count}</strong></td>
@@ -143,6 +231,7 @@ export default function Queue() {
         </table>
         {issues && rows.length === 0 && <Empty icon="task_alt" title="Nothing here">{query || filter !== 'all' ? 'Try clearing the search or filter.' : 'No open potholes.'}</Empty>}
       </div>
+      )}
 
       {open?.kind === 'issue' && (
         <IssueDrawer id={open.id} onClose={() => setOpen(null)} onChanged={load} onOpenReport={(id) => setOpen({ kind: 'report', id })} notify={notify} />

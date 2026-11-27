@@ -43,6 +43,8 @@ Both update live (Server-Sent Events): new reports and status changes appear wit
 | **Duplicate merging & routing** | Reports within 15–30 m merge; PostGIS matches the 369 GBA wards and their offices. |
 | **Deadlines & escalation** | Deadline by severity; overdue potholes move ward office → zone → city corporation → GBA, hourly. |
 | **Repair verification** | A new photo at a "fixed" pothole confirms the repair or reopens it as falsely closed. |
+| **English / ಕನ್ನಡ** | One tap switches the whole citizen app to Kannada (Noto Sans Kannada); ward and office names come from the GBA's own Kannada names, never machine-translated. A test fails the build if any screen text has no Kannada entry. |
+| **Staff portal for the field** | Ward officers on phones get a bottom navigation bar (a rail on tablets), work cards with one-tap Directions and Acknowledge, a "Nearest first" sort that asks for location only when chosen, full-screen details with the next action pinned under the thumb, and 48 px touch targets. |
 | **Training labels for later** | Office actions, decided appeals, two-device confirmations and repair checks are stored as labels on the full original photos, ready for a later retraining run on Kaggle. Nothing retrains automatically. |
 
 ## Model results (held-out test photos, YOLO11s v2 at the 45% confirm level)
@@ -172,7 +174,8 @@ Note: the validation mAP50 of 0.685 is dominated by close-up photos; on Indian d
 box-level AP50 is 0.389, which is why dashcam recall has its own gate.
 
 CI (`.github/workflows/ci.yml`) runs the backend tests against a real PostGIS database and the
-frontend type-check, lint, unit tests and build on every push. The release gate needs the model
+frontend type-check, lint, unit tests (including the Kannada coverage test) and build on every push;
+each green build of `main` keeps the ready-to-serve website as a downloadable artifact. The release gate needs the model
 files and test images, which are not in git, so it runs locally.
 
 ## Tests

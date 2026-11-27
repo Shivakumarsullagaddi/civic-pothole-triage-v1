@@ -3,6 +3,7 @@ import Map, { type MapRef } from 'react-map-gl/maplibre'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { api, type WardHit, type WardOut } from '../api/client'
 import { Icon } from '../components/ui'
+import { official, t } from '../lib/i18n'
 import { BENGALURU, OSM_STYLE } from '../lib/mapStyle'
 
 // Stable objects: a new object on every render makes the map re-apply its controls.
@@ -49,12 +50,12 @@ export default function LocationPicker({ start, onPick, onClose }: {
   }, [onClose])
 
   return (
-    <div className="picker" role="dialog" aria-modal="true" aria-label="Pick the pothole's location">
+    <div className="picker" role="dialog" aria-modal="true" aria-label={t('Pick the pothole’s location')}>
       <div className="picker-top">
-        <button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="close" /></button>
+        <button className="icon-btn" onClick={onClose} aria-label={t('Close')}><Icon name="close" /></button>
         <div className="picker-search">
           <Icon name="search" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ward name or number, e.g. Indiranagar, 112" aria-label="Search wards" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Ward name or number, e.g. Indiranagar, 112')} aria-label={t('Search wards')} />
           {hits.length > 0 && (
             <div className="picker-hits">
               {hits.map((h) => (
@@ -63,7 +64,7 @@ export default function LocationPicker({ start, onPick, onClose }: {
                   setHits([])
                   mapRef.current?.flyTo({ center: [h.lng, h.lat], zoom: 15, duration: 900 })
                 }}>
-                  <span>Ward {h.ward_no} · {h.name}</span><span className="tiny faint">{h.corporation}</span>
+                  <span>{t('Ward {n}', { n: h.ward_no })} · {official(h.name, h.name_kn)}</span><span className="tiny faint">{h.corporation}</span>
                 </button>
               ))}
             </div>
@@ -86,12 +87,12 @@ export default function LocationPicker({ start, onPick, onClose }: {
       <div className="picker-bottom">
         <div style={{ minWidth: 0 }}>
           <div className="ward-title">
-            {ward ? `Ward ${ward.ward_no} · ${ward.name}` : ward === null ? 'Outside the GBA area' : 'Finding the ward…'}
+            {ward ? `${t('Ward {n}', { n: ward.ward_no })} · ${official(ward.name, ward.name_kn)}` : ward === null ? t('Outside the GBA area') : t('Finding the ward…')}
           </div>
-          <div className="ward-sub">Move the map so the pin is on the pothole. A pinned report needs one more confirmation.</div>
+          <div className="ward-sub">{t('Move the map so the pin is on the pothole. A pinned report needs one more confirmation.')}</div>
         </div>
         <button className="btn-primary btn-lg" disabled={!ward} onClick={() => onPick(center)}>
-          <Icon name="check" /> Use this spot
+          <Icon name="check" /> {t('Use this spot')}
         </button>
       </div>
     </div>

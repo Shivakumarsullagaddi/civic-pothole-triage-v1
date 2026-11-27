@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Icon } from './ui'
+import { t } from '../lib/i18n'
 
 export type PhotoBox = { x1: number; y1: number; x2: number; y2: number; score: number }
 export type PhotoFrame = { url: string; width: number; height: number; boxes: PhotoBox[] }
@@ -22,10 +23,10 @@ export default function BoxedPhotos({ frames, bestFrame, onDelete }: {
       <div className="boxed-bar">
         <button className="btn-sm" onClick={() => setShowBoxes((v) => !v)} aria-pressed={!showBoxes} disabled={total === 0}>
           <Icon name={showBoxes ? 'visibility_off' : 'visibility'} size={18} />
-          {showBoxes ? 'Hide boxes' : 'Show boxes'}
+          {showBoxes ? t('Hide boxes') : t('Show boxes')}
         </button>
         <span className="muted">
-          {total === 0 ? 'No pothole boxes' : `${total} pothole box${total === 1 ? '' : 'es'} across ${frames.length} photo${frames.length === 1 ? '' : 's'}`}
+          {total === 0 ? t('No pothole boxes') : t('{n} pothole boxes in {m} photos', { n: total, m: frames.length })}
         </span>
       </div>
       <div className="boxed-grid">
@@ -52,10 +53,10 @@ export default function BoxedPhotos({ frames, bestFrame, onDelete }: {
               )}
             </div>
             <figcaption className="muted">
-              <span>Photo {i + 1}{i === bestFrame ? ' · used for severity' : ''} · {f.boxes.length} box{f.boxes.length === 1 ? '' : 'es'}</span>
+              <span>{t('Photo {n}', { n: i + 1 })}{i === bestFrame ? ` · ${t('used for severity')}` : ''} · {f.boxes.length === 1 ? t('1 box') : t('{n} boxes', { n: f.boxes.length })}</span>
               {onDelete && (
-                <button className="btn-sm btn-danger" onClick={() => onDelete(i)} title="Delete this photo">
-                  <Icon name="delete" size={16} /> Delete
+                <button className="btn-sm btn-danger" onClick={() => onDelete(i)} title={t('Delete this photo')}>
+                  <Icon name="delete" size={16} /> {t('Delete')}
                 </button>
               )}
             </figcaption>

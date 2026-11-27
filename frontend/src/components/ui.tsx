@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { deadlineUsed, dueText, SEVERITY_LABEL, STATUS_COLORS, STATUS_ICON, STATUS_LABEL, when } from '../lib/format'
+import { deadlineUsed, dueText, severityLabel, STATUS_COLORS, STATUS_ICON, statusLabel, when } from '../lib/format'
+import { t, tk } from '../lib/i18n'
 import { useLiveStatus } from '../lib/live'
 
 /** Material Symbols icon. */
@@ -21,7 +22,7 @@ export function StatusPill({ status }: { status: string }) {
   return (
     <span className={`pill pill-${STATUS_TONE[status] ?? 'muted'}`}>
       <Icon name={STATUS_ICON[status] ?? 'circle'} fill />
-      {STATUS_LABEL[status] ?? status}
+      {statusLabel(status)}
     </span>
   )
 }
@@ -32,21 +33,21 @@ export function SeverityBadge({ severity }: { severity: string | null | undefine
   if (!severity) return <span className="sev sev-none" title="Severity not scored (older report)">—</span>
   const n = SEVERITY_BARS[severity] ?? 0
   return (
-    <span className={`sev sev-${severity}`} title={`Severity: ${SEVERITY_LABEL[severity] ?? severity}`}>
+    <span className={`sev sev-${severity}`} title={`${t('Severity')}: ${severityLabel(severity)}`}>
       <span className="sev-bars" aria-hidden="true">
         {[1, 2, 3, 4].map((i) => <i key={i} className={i <= n ? 'on' : ''} style={{ height: 4 + i * 3 }} />)}
       </span>
-      {SEVERITY_LABEL[severity] ?? severity}
+      {severityLabel(severity)}
     </span>
   )
 }
 
 export const STATE_INFO: Record<string, { label: string; tone: string; icon: string }> = {
-  accepted: { label: 'Accepted', tone: 'good', icon: 'check_circle' },
-  needs_review: { label: 'Held', tone: 'warn', icon: 'pause_circle' },
-  rejected: { label: 'Not accepted', tone: 'bad', icon: 'block' },
-  no_damage: { label: 'No pothole seen', tone: 'muted', icon: 'help' },
-  received: { label: 'Received', tone: 'muted', icon: 'schedule' },
+  accepted: { label: tk('Accepted'), tone: 'good', icon: 'check_circle' },
+  needs_review: { label: tk('Held'), tone: 'warn', icon: 'pause_circle' },
+  rejected: { label: tk('Not accepted'), tone: 'bad', icon: 'block' },
+  no_damage: { label: tk('No pothole seen'), tone: 'muted', icon: 'help' },
+  received: { label: tk('Received'), tone: 'muted', icon: 'schedule' },
 }
 
 /** What the system decided about one report. */
@@ -55,7 +56,7 @@ export function StatePill({ state }: { state: string }) {
   return (
     <span className={`pill pill-${s.tone}`}>
       <Icon name={s.icon} fill />
-      {s.label}
+      {t(s.label)}
     </span>
   )
 }
@@ -66,7 +67,7 @@ export function Meter({ value, label }: { value: number | null | undefined; labe
   const pct = Math.round(value * 100)
   const tone = value >= 0.7 ? 'good' : value >= 0.4 ? 'warn' : 'bad'
   return (
-    <span className="meter" title={`${label ?? 'Score'} ${pct}%`}>
+    <span className="meter" title={`${label ?? t('Score')} ${pct}%`}>
       <span className="meter-track"><span className={`meter-fill ${tone}`} style={{ width: `${pct}%` }} /></span>
       <span className="meter-num">{pct}%</span>
     </span>
@@ -74,21 +75,21 @@ export function Meter({ value, label }: { value: number | null | undefined; labe
 }
 
 const CLOCK_STOPPED: Record<string, string> = {
-  claimed_fixed: 'Clock stopped: fix claimed',
-  verified_fixed: 'Closed: repair verified',
-  dismissed: 'Closed: dismissed',
-  unverified: 'Starts once confirmed',
+  claimed_fixed: tk('Clock stopped: fix claimed'),
+  verified_fixed: tk('Closed: repair verified'),
+  dismissed: tk('Closed: dismissed'),
+  unverified: tk('Starts once confirmed'),
 }
 
 /** Deadline text + bar. The clock runs only while a pothole is open, acknowledged, escalated or reopened. */
 export function DeadlineBar({ opened, due, overdue, status }: { opened: string; due: string | null | undefined; overdue: boolean; status?: string }) {
   if (status && CLOCK_STOPPED[status]) {
-    return <span className="deadline"><span className={`deadline-text${status === 'verified_fixed' ? ' good' : ''}`}>{CLOCK_STOPPED[status]}</span></span>
+    return <span className="deadline"><span className={`deadline-text${status === 'verified_fixed' ? ' good' : ''}`}>{t(CLOCK_STOPPED[status])}</span></span>
   }
   const used = deadlineUsed(opened, due)
   const tone = overdue ? 'bad' : used != null && used > 0.75 ? 'warn' : 'good'
   return (
-    <span className="deadline" title={due ? `Deadline ${when(due)}` : 'No deadline yet'}>
+    <span className="deadline" title={due ? `${t('Deadline')} ${when(due)}` : t('No deadline yet')}>
       <span className={`deadline-text ${overdue ? 'bad' : tone === 'warn' ? 'warn' : ''}`}>{dueText(due)}</span>
       {used != null && (
         <span className="meter-track"><span className={`meter-fill ${tone}`} style={{ width: `${Math.max(4, used * 100)}%` }} /></span>
@@ -100,15 +101,15 @@ export function DeadlineBar({ opened, due, overdue, status }: { opened: string; 
 export type TimelineEvent = { type: string; to_status?: string | null; note?: string | null; at: string; actor?: string }
 
 const EVENT_LABEL: Record<string, string> = {
-  created: 'Reported and routed',
-  report_added: 'Another report',
-  status_changed: 'Status changed',
-  escalated: 'Escalated',
-  routed: 'Routed',
+  created: tk('Reported and routed'),
+  report_added: tk('Another report'),
+  status_changed: tk('Status changed'),
+  escalated: tk('Escalated'),
+  routed: tk('Routed'),
 }
 
 export function Timeline({ events, showActor = true }: { events: TimelineEvent[]; showActor?: boolean }) {
-  if (!events.length) return <p className="faint small">No history yet.</p>
+  if (!events.length) return <p className="faint small">{t('No history yet.')}</p>
   return (
     <ol className="timeline">
       {[...events].reverse().map((e, i) => (
@@ -116,12 +117,12 @@ export function Timeline({ events, showActor = true }: { events: TimelineEvent[]
           <span className="tl-dot" style={e.to_status ? { background: STATUS_COLORS[e.to_status] } : undefined} />
           <div>
             <div className="tl-head">
-              <strong>{EVENT_LABEL[e.type] ?? e.type}</strong>
+              <strong>{EVENT_LABEL[e.type] ? t(EVENT_LABEL[e.type]) : e.type}</strong>
               {e.to_status && <StatusPill status={e.to_status} />}
               <span className="tl-time">{when(e.at)}</span>
             </div>
             {e.note && <div className="tl-note">{e.note}</div>}
-            {showActor && e.actor && e.actor !== 'system' && <div className="tiny faint">by {e.actor}</div>}
+            {showActor && e.actor && e.actor !== 'system' && <div className="tiny faint">{t('by {actor}', { actor: e.actor })}</div>}
           </div>
         </li>
       ))}
@@ -134,9 +135,9 @@ export function LiveChip({ hideUntilLive = false }: { hideUntilLive?: boolean })
   const on = useLiveStatus()
   if (hideUntilLive && !on) return null
   return (
-    <span className={`live${on ? ' on' : ''}`} title={on ? 'Updates appear automatically' : 'Reconnecting to live updates'}>
+    <span className={`live${on ? ' on' : ''}`} title={on ? t('Updates appear automatically') : t('Reconnecting to live updates')}>
       <span className="live-dot" />
-      {on ? 'Live' : 'Connecting'}
+      {on ? t('Live') : t('Connecting')}
     </span>
   )
 }
@@ -157,7 +158,7 @@ export function Hash({ value, n = 12 }: { value: string | null | undefined; n?: 
         }).catch(() => {})
       }}
     >
-      {copied ? 'copied ✓' : `${value.slice(0, n)}…`}
+      {copied ? t('copied ✓') : `${value.slice(0, n)}…`}
     </button>
   )
 }
@@ -180,8 +181,8 @@ export function useToast(): [ToastMsg, (msg: string, tone?: 'good' | 'bad') => v
   const notify = useCallback((msg: string, tone: 'good' | 'bad' = 'good') => setToast({ msg, tone, key: Date.now() }), [])
   useEffect(() => {
     if (!toast) return
-    const t = setTimeout(() => setToast(null), 3800)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => setToast(null), 3800)
+    return () => clearTimeout(timer)
   }, [toast])
   return [toast, notify]
 }
@@ -205,9 +206,9 @@ export function MrvChain({ measure, report, verify }: {
   verify: [MrvState, string]
 }) {
   const steps: [string, string, [MrvState, string]][] = [
-    ['Measure', 'straighten', measure],
-    ['Report', 'campaign', report],
-    ['Verify', 'verified_user', verify],
+    [t('Measure'), 'straighten', measure],
+    [t('Report'), 'campaign', report],
+    [t('Verify'), 'verified_user', verify],
   ]
   return (
     <div className="mrv-chain" aria-label="Measure, Report, Verify">

@@ -7,6 +7,7 @@ import { DeadlineBar, Hash, Icon, Meter, SeverityBadge, StatePill, StatusPill, T
 import { useStaff } from '../lib/auth'
 import { ago, pct, when, wardLabel } from '../lib/format'
 import { useLive } from '../lib/live'
+import { useMedia } from '../lib/useMedia'
 
 type Notify = (msg: string, tone?: 'good' | 'bad') => void
 type ReportLike = { id: string; frame_count: number; frames: { width: number; height: number; boxes: PhotoFrame['boxes'] }[]; best_frame?: number | null }
@@ -63,7 +64,7 @@ export function ReportPhotos({ report, onChanged, notify }: { report: ReportLike
   )
 }
 
-export function Drawer({ title, subtitle, onClose, tabs, tab, setTab, header, children }: {
+export function Drawer({ title, subtitle, onClose, tabs, tab, setTab, header, footer, children }: {
   title: string
   subtitle?: ReactNode
   onClose: () => void
@@ -71,8 +72,10 @@ export function Drawer({ title, subtitle, onClose, tabs, tab, setTab, header, ch
   tab: string
   setTab: (t: string) => void
   header?: ReactNode
+  footer?: ReactNode // phone: actions pinned at the bottom, reachable on every tab
   children: ReactNode
 }) {
+  const phone = useMedia('(max-width: 599px)')
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
@@ -88,7 +91,9 @@ export function Drawer({ title, subtitle, onClose, tabs, tab, setTab, header, ch
               <h2 className="drawer-title">{title}</h2>
               {subtitle && <div className="drawer-sub">{subtitle}</div>}
             </div>
-            <button className="icon-btn" onClick={onClose} aria-label="Close (Esc)" title="Close (Esc)"><Icon name="close" /></button>
+            <button className="icon-btn" onClick={onClose} aria-label={phone ? 'Back' : 'Close (Esc)'} title={phone ? 'Back' : 'Close (Esc)'}>
+              <Icon name={phone ? 'arrow_back' : 'close'} />
+            </button>
           </div>
           {header}
           <nav className="tabs" role="tablist">
@@ -98,6 +103,7 @@ export function Drawer({ title, subtitle, onClose, tabs, tab, setTab, header, ch
           </nav>
         </header>
         <div className="drawer-body">{children}</div>
+        {footer && <div className="drawer-dock">{footer}</div>}
       </aside>
     </>
   )
@@ -116,6 +122,8 @@ export function IssueDrawer({ id, onClose, onChanged, onOpenReport, notify }: {
   const [tab, setTab] = useState('Overview')
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
+  const [dialog, ask] = useAsk()
+  const phone = useMedia('(max-width: 599px)')
 
   const load = useCallback(() => {
     staff.issue(id).then(setItem).catch((e: Error) => notify(e.message, 'bad'))
@@ -123,10 +131,10 @@ export function IssueDrawer({ id, onClose, onChanged, onOpenReport, notify }: {
   useEffect(load, [load])
   useLive(load)
 
-  async function run(action: StatusAction, label: string) {
+  async function run(action: StatusAction, label: string, noteText = note) {
     setBusy(true)
     try {
-      await staff.act(id, action, note.trim() || null)
+      await staff.act(id, action, noteText.trim() || null)
       setNote('')
       notify(`${label}: done`)
       load()
@@ -139,6 +147,17 @@ export function IssueDrawer({ id, onClose, onChanged, onOpenReport, notify }: {
   }
 
   const available = item ? ACTIONS.filter((a) => a.from.includes(item.status)) : []
+  // Phone dock: the forward actions. Dismissing needs a written reason, so it stays in Overview.
+  const docked = available.filter((a) => a.action !== 'dismiss')
+  async function dockAction(a: (typeof ACTIONS)[number]) {
+    if (a.action !== 'claim_fixed') return run(a.action, a.label)
+    const text = await ask({
+      title: 'Mark this pothole fixed?', icon: 'construction', input: 'text', confirm: 'Mark fixed',
+      message: 'The deadline clock stops. It closes only when a new citizen photo shows the pothole is gone.',
+      label: 'Note for the record (optional)', picks: ['Patched with cold mix', 'Patched with hot mix', 'Road resurfaced'],
+    })
+    if (text !== null) run(a.action, a.label, text)
+  }
   const photosTab = `Photos${item ? ` (${item.reports.length})` : ''}`
 
   return (
@@ -147,6 +166,11 @@ export function IssueDrawer({ id, onClose, onChanged, onOpenReport, notify }: {
       subtitle={item && <>{item.corporation ? `${item.corporation} City Corporation · ` : ''}opened {ago(item.opened_at)}</>}
       onClose={onClose}
       tabs={['Overview', photosTab, 'History']}
+      footer={phone && docked.length > 0 ? docked.map((a) => (
+        <button key={a.action} className={a.kind || 'btn-tonal'} disabled={busy} onClick={() => dockAction(a)}>
+          <Icon name={a.icon} size={18} />{a.label}
+        </button>
+      )) : undefined}
       tab={tab === 'Photos' ? photosTab : tab}
       setTab={(t) => setTab(t.startsWith('Photos') ? 'Photos' : t)}
       header={item && (
@@ -171,7 +195,7 @@ export function IssueDrawer({ id, onClose, onChanged, onOpenReport, notify }: {
                 <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2}
                           placeholder="Note for the record (required to dismiss), e.g. crew assigned, patched with cold mix" />
                 <div className="row">
-                  {available.map((a) => (
+                  {available.filter((a) => !phone || a.action === 'dismiss').map((a) => (
                     <button key={a.action} className={a.kind} disabled={busy || (a.action === 'dismiss' && !note.trim())}
                             title={a.action === 'dismiss' && !note.trim() ? 'Write why in the note first' : undefined}
                             onClick={() => run(a.action, a.label)}>
@@ -196,7 +220,7 @@ export function IssueDrawer({ id, onClose, onChanged, onOpenReport, notify }: {
             <h3>Reports</h3>
             <div className="stack" style={{ gap: 6 }}>
               {[...item.reports].reverse().map((r) => (
-                <button key={r.id} className="btn-ghost" style={{ justifyContent: 'flex-start', borderRadius: 10, whiteSpace: 'normal' }} onClick={() => onOpenReport(r.id)}>
+                <button key={r.id} className="btn-ghost" style={{ justifyContent: 'flex-start', flexWrap: 'wrap', borderRadius: 10, whiteSpace: 'normal' }} onClick={() => onOpenReport(r.id)}>
                   <StatePill state={r.state} />
                   <Meter value={r.trust_score} label="Trust" />
                   <span className="small muted">{r.capture_source} · …{r.device_hint}</span>
@@ -219,6 +243,7 @@ export function IssueDrawer({ id, onClose, onChanged, onOpenReport, notify }: {
       ) : (
         <section className="card"><Timeline events={item.events} /></section>
       )}
+      {dialog}
     </Drawer>
   )
 }

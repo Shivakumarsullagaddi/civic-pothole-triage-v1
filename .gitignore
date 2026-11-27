@@ -38,8 +38,7 @@ kaggle/output/
 *.log
 *.pt
 
-# Local tool settings and design drafts (Stitch drafts contain placeholder names)
-.claude/
+# Design drafts (Stitch drafts contain placeholder names)
 design/stitch/
 
 # Third-party documents

@@ -3,9 +3,10 @@ import { Link, useParams } from 'react-router-dom'
 import { api, type IssueDetail, type IssueMRV } from '../api/client'
 import { DeadlineBar, Hash, Icon, MrvChain, SeverityBadge, StatePill, StatusPill, Timeline, type MrvState } from '../components/ui'
 import { ago, day, pct, when, wardLabel } from '../lib/format'
+import { t, tk } from '../lib/i18n'
 import { useLive } from '../lib/live'
 
-const STAGES = ['Reported', 'Acknowledged', 'Marked fixed', 'Verified']
+const STAGES = [tk('Reported'), tk('Acknowledged'), tk('Marked fixed'), tk('Verified')]
 function stageOf(status: string): number {
   return status === 'verified_fixed' ? 3 : status === 'claimed_fixed' ? 2 : status === 'acknowledged' ? 1 : 0
 }
@@ -40,18 +41,18 @@ export default function RecordScreen() {
   useEffect(load, [load])
   useLive(load)
 
-  if (error && !issue) return <main className="c-main"><div className="card callout bad"><h3>Could not load this pothole</h3><p className="small">{error}</p></div></main>
+  if (error && !issue) return <main className="c-main"><div className="card callout bad"><h3>{t('Could not load this pothole')}</h3><p className="small">{error}</p></div></main>
   if (!issue || !chain) return <main className="c-main"><div className="skeleton" style={{ height: 360 }} /></main>
 
   const stage = stageOf(issue.status)
   const v = chain.verify
   const lastCheck = v.checks[v.checks.length - 1]
-  const measure: [MrvState, string] = [chain.measure.length ? 'done' : 'todo', `${chain.measure.length} report${chain.measure.length === 1 ? '' : 's'} measured`]
-  const report: [MrvState, string] = issue.status === 'unverified' ? ['active', 'Waiting for a second report']
-    : issue.status === 'dismissed' ? ['bad', 'Dismissed by the office'] : ['done', issue.overdue ? 'Routed · deadline missed' : 'Routed with a deadline']
-  const verify: [MrvState, string] = issue.status === 'verified_fixed' ? ['done', 'Repair confirmed by a citizen photo']
-    : issue.status === 'reopened' ? ['bad', 'Fix claimed, pothole still there']
-      : issue.status === 'claimed_fixed' ? ['active', 'Fix claimed: waiting for a photo'] : ['todo', 'Not repaired yet']
+  const measure: [MrvState, string] = [chain.measure.length ? 'done' : 'todo', chain.measure.length === 1 ? t('1 report measured') : t('{n} reports measured', { n: chain.measure.length })]
+  const report: [MrvState, string] = issue.status === 'unverified' ? ['active', t('Waiting for a second report')]
+    : issue.status === 'dismissed' ? ['bad', t('Dismissed by the office')] : ['done', issue.overdue ? t('Routed · deadline missed') : t('Routed with a deadline')]
+  const verify: [MrvState, string] = issue.status === 'verified_fixed' ? ['done', t('Repair confirmed by a citizen photo')]
+    : issue.status === 'reopened' ? ['bad', t('Fix claimed, pothole still there')]
+      : issue.status === 'claimed_fixed' ? ['active', t('Fix claimed: waiting for a photo')] : ['todo', t('Not repaired yet')]
 
   async function share() {
     try {
@@ -72,20 +73,20 @@ export default function RecordScreen() {
         <div className="row">
           <StatusPill status={issue.status} />
           <SeverityBadge severity={issue.severity} />
-          {issue.overdue && <span className="pill pill-bad"><Icon name="timer_off" />Overdue</span>}
+          {issue.overdue && <span className="pill pill-bad"><Icon name="timer_off" />{t('Overdue')}</span>}
         </div>
-        <h1>Pothole in {wardLabel(issue)}</h1>
+        <h1>{t('Pothole in {place}', { place: wardLabel(issue) })}</h1>
         <p className="small muted">
-          {issue.corporation ? `${issue.corporation} City Corporation · ` : ''}first reported {ago(issue.opened_at)} · {issue.report_count} report{issue.report_count === 1 ? '' : 's'}
+          {issue.corporation ? `${t('{corp} City Corporation', { corp: issue.corporation })} · ` : ''}{t('first reported {when}', { when: ago(issue.opened_at) })} · {issue.report_count === 1 ? t('1 report') : t('{n} reports', { n: issue.report_count })}
         </p>
       </header>
 
       <section className="card">
-        <ol className="tracker" aria-label="Repair progress">
+        <ol className="tracker" aria-label={t('Repair progress')}>
           {STAGES.map((s, i) => (
             <li key={s} className={i < stage || (i === 3 && stage === 3) ? 'done' : i === stage ? 'current' : ''}>
               <span className="tracker-dot">{i < stage || (i === 3 && stage === 3) ? <Icon name="check" size={18} /> : i + 1}</span>
-              <span>{s}</span>
+              <span>{t(s)}</span>
             </li>
           ))}
         </ol>
@@ -96,7 +97,7 @@ export default function RecordScreen() {
       <section className="card mrv-section">
         <div className="mrv-section-head">
           <span className="mrv-badge m"><Icon name="straighten" /></span>
-          <div><h3 style={{ margin: 0 }}>Measure</h3><div className="small muted">What was detected, by which model, from which photos</div></div>
+          <div><h3 style={{ margin: 0 }}>{t('Measure')}</h3><div className="small muted">{t('What was detected, by which model, from which photos')}</div></div>
         </div>
         {(allMeasures ? [...chain.measure].reverse() : [...chain.measure].reverse().slice(0, 2)).map((m) => (
           <div key={m.report_ref} className="measure-item">
@@ -105,26 +106,26 @@ export default function RecordScreen() {
               <span className="tiny faint">{when(m.received_at)}</span>
             </div>
             <div className="kv">
-              <div><span>Confidence</span><strong>{pct(m.burst_score)}</strong></div>
-              <div><span>Photo trust</span><strong>{pct(m.trust_score)}</strong></div>
-              <div><span>Severity</span><SeverityBadge severity={m.severity} /></div>
-              <div><span>Capture</span><span>{m.capture_source === 'camera' ? `Live camera · ${m.frames} frames` : 'Gallery upload'}</span></div>
-              <div><span>Model</span><span className="small">{m.model_file ?? '—'}</span></div>
-              <div><span>Rules</span><span className="small">{m.rules_version ?? 'not versioned yet'}</span></div>
+              <div><span>{t('Confidence')}</span><strong>{pct(m.burst_score)}</strong></div>
+              <div><span>{t('Photo trust')}</span><strong>{pct(m.trust_score)}</strong></div>
+              <div><span>{t('Severity')}</span><SeverityBadge severity={m.severity} /></div>
+              <div><span>{t('Capture')}</span><span>{m.capture_source === 'camera' ? t('Live camera · {n} frames', { n: m.frames }) : t('Gallery upload')}</span></div>
+              <div><span>{t('Model')}</span><span className="small">{m.model_file ?? '—'}</span></div>
+              <div><span>{t('Rules')}</span><span className="small">{m.rules_version ?? t('not versioned yet')}</span></div>
             </div>
             <div className="spread tiny">
-              <span className="faint">Evidence record {m.record_intact ? '✓ intact' : '⚠ check failed'}{m.backfilled ? ' · created after the fact' : ''}</span>
+              <span className="faint">{t('Evidence record')} {m.record_intact ? t('✓ intact') : t('⚠ check failed')}{m.backfilled ? ` · ${t('created after the fact')}` : ''}</span>
               <Hash value={m.record_sha256} />
             </div>
             {m.amendments.length > 0 && (
-              <div className="tiny faint">Amended: {m.amendments.map((a) => `${String(a.kind).replace(/_/g, ' ')} (${day(String(a.at))})`).join(', ')}</div>
+              <div className="tiny faint">{t('Amended')}: {m.amendments.map((a) => `${String(a.kind).replace(/_/g, ' ')} (${day(String(a.at))})`).join(', ')}</div>
             )}
           </div>
         ))}
         {chain.measure.length > 2 && (
           <button className="btn-ghost btn-sm" onClick={() => setAllMeasures((v) => !v)}>
             <Icon name={allMeasures ? 'expand_less' : 'expand_more'} size={18} />
-            {allMeasures ? 'Show fewer' : `Show all ${chain.measure.length} evidence records`}
+            {allMeasures ? t('Show fewer') : t('Show all {n} evidence records', { n: chain.measure.length })}
           </button>
         )}
       </section>
@@ -132,13 +133,13 @@ export default function RecordScreen() {
       <section className="card mrv-section">
         <div className="mrv-section-head">
           <span className="mrv-badge r"><Icon name="campaign" /></span>
-          <div><h3 style={{ margin: 0 }}>Report</h3><div className="small muted">Who is responsible, and by when</div></div>
+          <div><h3 style={{ margin: 0 }}>{t('Report')}</h3><div className="small muted">{t('Who is responsible, and by when')}</div></div>
         </div>
         <div className="facts">
-          <div><span>Responsible office</span><strong className="small">{chain.report.authority_name ?? 'None assigned'}</strong></div>
-          <div><span>Deadline ({chain.report.sla_days} days for this severity)</span><DeadlineBar opened={issue.opened_at} due={issue.due_at} overdue={issue.overdue} status={issue.status} /></div>
-          <div><span>Escalation</span><strong className="small">{chain.report.escalation_level === 0 ? 'Ward office' : `Level ${chain.report.escalation_level}`}</strong></div>
-          <div><span>Ward boundaries</span><span className="tiny mono">{chain.report.ward_data_version}</span></div>
+          <div><span>{t('Responsible office')}</span><strong className="small">{chain.report.authority_name ?? t('None assigned')}</strong></div>
+          <div><span>{t('Deadline ({n} days for this severity)', { n: chain.report.sla_days })}</span><DeadlineBar opened={issue.opened_at} due={issue.due_at} overdue={issue.overdue} status={issue.status} /></div>
+          <div><span>{t('Escalation')}</span><strong className="small">{chain.report.escalation_level === 0 ? t('Ward office') : t('Level {n}', { n: chain.report.escalation_level })}</strong></div>
+          <div><span>{t('Ward boundaries')}</span><span className="tiny mono">{chain.report.ward_data_version}</span></div>
         </div>
         {chain.report.escalations.length > 0 && (
           <ul className="reasons small">{chain.report.escalations.map((e, i) => <li key={i}>{day(e.at)}: {e.note}</li>)}</ul>
@@ -148,33 +149,33 @@ export default function RecordScreen() {
       <section className="card mrv-section">
         <div className="mrv-section-head">
           <span className="mrv-badge v"><Icon name="verified_user" /></span>
-          <div><h3 style={{ margin: 0 }}>Verify</h3><div className="small muted">A repair counts only when a new citizen photo shows the pothole is gone</div></div>
+          <div><h3 style={{ margin: 0 }}>{t('Verify')}</h3><div className="small muted">{t('A repair counts only when a new citizen photo shows the pothole is gone')}</div></div>
         </div>
-        {v.claimed_fixed.length === 0 && v.checks.length === 0 && <p className="small muted">The office has not marked it fixed yet.</p>}
-        {v.claimed_fixed.length > 0 && <p className="small">Office marked it fixed on {day(v.claimed_fixed[v.claimed_fixed.length - 1].at)}.</p>}
+        {v.claimed_fixed.length === 0 && v.checks.length === 0 && <p className="small muted">{t('The office has not marked it fixed yet.')}</p>}
+        {v.claimed_fixed.length > 0 && <p className="small">{t('Office marked it fixed on {date}.', { date: day(v.claimed_fixed[v.claimed_fixed.length - 1].at) })}</p>}
         {lastCheck && (
           <div className={`card callout ${lastCheck.outcome === 'verified_fixed' ? 'good' : lastCheck.outcome === 'reopened' ? 'bad' : 'warn'}`}>
-            <strong className="small">Photo check {day(lastCheck.at)}: {({ verified_fixed: 'Verified fixed', reopened: 'Reopened', inconclusive: 'Inconclusive' } as Record<string, string>)[lastCheck.outcome] ?? lastCheck.outcome}</strong>
+            <strong className="small">{t('Photo check {date}', { date: day(lastCheck.at) })}: {t(({ verified_fixed: 'Verified fixed', reopened: 'Reopened', inconclusive: tk('Inconclusive') } as Record<string, string>)[lastCheck.outcome] ?? lastCheck.outcome)}</strong>
             {lastCheck.detail && <p className="small muted">{lastCheck.detail}</p>}
           </div>
         )}
-        {v.reopened_count > 0 && <p className="small bad">Falsely closed {v.reopened_count} time{v.reopened_count === 1 ? '' : 's'}.</p>}
+        {v.reopened_count > 0 && <p className="small bad">{v.reopened_count === 1 ? t('Falsely closed once.') : t('Falsely closed {n} times.', { n: v.reopened_count })}</p>}
         {issue.status === 'claimed_fixed' && (
-          <Link className="btn btn-teal" to="/"><Icon name="add_a_photo" size={18} /> Passing by? Take a photo to verify</Link>
+          <Link className="btn btn-teal" to="/"><Icon name="add_a_photo" size={18} /> {t('Passing by? Take a photo to verify')}</Link>
         )}
       </section>
 
       <div className="row" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)' }}>
-        <Link className="btn" to={`/map?focus=${issue.id}`}><Icon name="map" size={18} /> Map</Link>
-        <a className="btn" href={complaintEmail(issue)}><Icon name="mail" size={18} /> Email</a>
-        <button onClick={share}><Icon name={copied ? 'check' : 'share'} size={18} /> {copied ? 'Copied' : 'Share'}</button>
+        <Link className="btn" to={`/map?focus=${issue.id}`}><Icon name="map" size={18} /> {t('Map')}</Link>
+        <a className="btn" href={complaintEmail(issue)}><Icon name="mail" size={18} /> {t('Email')}</a>
+        <button onClick={share}><Icon name={copied ? 'check' : 'share'} size={18} /> {copied ? t('Copied') : t('Share')}</button>
       </div>
 
       <section className="card">
-        <h3>History</h3>
+        <h3>{t('History')}</h3>
         <Timeline events={issue.events} />
       </section>
-      <p className="tiny faint">Photos are shared only with the responsible office, never published. Staff names are not shown.</p>
+      <p className="tiny faint">{t('Photos are shared only with the responsible office, never published. Staff names are not shown.')}</p>
     </main>
   )
 }

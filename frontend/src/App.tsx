@@ -4,6 +4,7 @@ import CitizenShell from './citizen/Shell'
 import ReportScreen from './citizen/Report'
 import { RequireStaff, StaffAuthProvider } from './lib/auth'
 import { CitizenAuthProvider } from './lib/citizen'
+import { useLang } from './lib/i18n'
 import StaffShell from './staff/Shell'
 import StaffSignIn from './staff/SignIn'
 
@@ -22,6 +23,7 @@ const System = lazy(() => import('./staff/System'))
 const Loading = () => <div style={{ padding: 24 }}><div className="skeleton" style={{ height: 240 }} /></div>
 
 export default function App() {
+  useLang() // the whole app re-renders in the new language
   return (
     <BrowserRouter>
       <Suspense fallback={<Loading />}>

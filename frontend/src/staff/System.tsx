@@ -88,15 +88,15 @@ export default function System() {
             Nothing is trained automatically.
           </p>
           <div className="table-wrap" style={{ border: 0 }}>
-            <table className="grid">
+            <table className="grid stack-phone">
               <thead><tr><th>Label</th><th>Strength</th><th>Source</th><th className="num">Reports</th></tr></thead>
               <tbody>
                 {labels.rows.map((r) => (
                   <tr key={`${r.label}-${r.strength}-${r.source}`}>
                     <td><span className={`pill ${r.label === 'pothole' ? 'pill-bad' : r.label === 'no_pothole' ? 'pill-good' : 'pill-muted'}`}>{r.label.replace('_', ' ')}</span></td>
-                    <td className="small">{r.strength}</td>
-                    <td className="small">{r.source.replace(/_/g, ' ')}</td>
-                    <td className="num">{r.count}</td>
+                    <td className="small" data-label="Strength">{r.strength}</td>
+                    <td className="small" data-label="Source">{r.source.replace(/_/g, ' ')}</td>
+                    <td className="num" data-label="Reports">{r.count}</td>
                   </tr>
                 ))}
               </tbody>
@@ -116,8 +116,10 @@ export default function System() {
             <div><span>Rules version</span><span className="mono small">{versions.rules_version}</span></div>
             <div><span>Ward data</span><span className="mono small">{versions.ward_data_version}</span></div>
           </div>
-          <div className="section-title">Rules (all thresholds as data)</div>
-          <pre className="evidence-json">{JSON.stringify(versions.rules, null, 2)}</pre>
+          <details>
+            <summary className="section-title" style={{ cursor: 'pointer' }}>Rules (all thresholds as data)</summary>
+            <pre className="evidence-json" style={{ marginTop: 8 }}>{JSON.stringify(versions.rules, null, 2)}</pre>
+          </details>
         </section>
       )}
       <Toast toast={toast} />

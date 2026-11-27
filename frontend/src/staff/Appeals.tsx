@@ -6,6 +6,12 @@ import { useLive } from '../lib/live'
 import { ReportPhotos } from './Drawers'
 
 type Appeal = { status: string; note: string; at: string; decided_by?: string; reason?: string; decided_at?: string }
+type View = 'pending' | 'decided'
+
+// One tap fills a common reason; the person can still edit it.
+const QUICK_REASONS = ['Pothole clearly visible on the road', 'Road marking, patch or shadow, not a pothole', 'Photo too unclear to decide']
+/** Staff are shown by the name part of their sign-in, never a full e-mail address. */
+const staffName = (who: string) => who.split('@')[0]
 
 function AppealCard({ row, onDecided, notify }: { row: AppealRow; onDecided: () => void; notify: (m: string, t?: 'good' | 'bad') => void }) {
   const a = row.appeal as Appeal
@@ -42,11 +48,11 @@ function AppealCard({ row, onDecided, notify }: { row: AppealRow; onDecided: () 
           <Icon name="location_on" size={16} /> {row.lat.toFixed(5)}, {row.lng.toFixed(5)}</a>
       </div>
       <div className="appeal-quote"><span className="tiny faint">Citizen says</span><br />“{a.note}”</div>
-      <div className="row">
-        <span className="small muted">AI decided</span><StatePill state={row.ai_state} />
-        {row.state !== row.ai_state && <><span className="small muted">now</span><StatePill state={row.state} /></>}
-        <span className="small muted">median confidence</span><strong className="small">{pct(row.burst_score)}</strong>
-        <span className="small muted">photo trust</span><Meter value={row.trust_score} label="Trust" />
+      <div className="appeal-facts">
+        <div><span>AI decided</span><StatePill state={row.ai_state} /></div>
+        {row.state !== row.ai_state && <div><span>Now</span><StatePill state={row.state} /></div>}
+        <div><span>Median confidence</span><strong>{pct(row.burst_score)}</strong></div>
+        <div><span>Photo trust</span><Meter value={row.trust_score} label="Photo trust" /></div>
       </div>
       {(row.reject_reason || row.reasons.length > 0) && (
         <ul className="reasons small">{row.reject_reason && <li className="bad">{row.reject_reason}</li>}{row.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
@@ -54,9 +60,12 @@ function AppealCard({ row, onDecided, notify }: { row: AppealRow; onDecided: () 
       {detail ? <ReportPhotos report={detail} /> : <div className="skeleton" style={{ height: 140 }} />}
       {a.status === 'pending' ? (
         <div className="stack">
+          <div className="chips">
+            {QUICK_REASONS.map((q) => <button key={q} type="button" className="btn-sm" onClick={() => setReason(q)}>{q}</button>)}
+          </div>
           <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500}
                     placeholder="Reason for the record (required), e.g. pothole clearly visible on the road surface; safe to route to the ward office" />
-          <div className="row">
+          <div className="appeal-actions">
             <button className="btn-teal" disabled={busy || reason.trim().length < 5} onClick={() => decide('overturn')}>
               <Icon name="check_circle" size={18} /> Accept the report (overturn the AI)
             </button>
@@ -68,7 +77,7 @@ function AppealCard({ row, onDecided, notify }: { row: AppealRow; onDecided: () 
         </div>
       ) : (
         <div className="card callout info small">
-          Decided {when(a.decided_at)}{a.decided_by ? ` by ${a.decided_by}` : ''}: {a.reason}
+          Decided {when(a.decided_at)}{a.decided_by ? ` by ${staffName(a.decided_by)}` : ''}: {a.reason}
         </div>
       )}
     </section>
@@ -85,6 +94,8 @@ export default function Appeals() {
   useEffect(load, [load])
   useLive(load)
   const pending = rows?.filter((r) => (r.appeal as Appeal).status === 'pending').length ?? 0
+  const [view, setView] = useState<View>('pending')
+  const shown = (rows ?? []).filter((r) => ((r.appeal as Appeal).status === 'pending') === (view === 'pending'))
 
   return (
     <div className="staff-page" style={{ maxWidth: 900 }}>
@@ -96,8 +107,21 @@ export default function Appeals() {
       </header>
       {error && <div className="card callout bad small">{error}</div>}
       {!rows && <div className="skeleton" style={{ height: 260 }} />}
+      {rows && rows.length > 0 && (
+        <div className="toolbar">
+          <div className="seg" role="tablist" aria-label="Appeals">
+            <button role="tab" aria-selected={view === 'pending'} className={view === 'pending' ? 'active' : ''} onClick={() => setView('pending')}>
+              Waiting <span className="faint">&nbsp;{pending}</span></button>
+            <button role="tab" aria-selected={view === 'decided'} className={view === 'decided' ? 'active' : ''} onClick={() => setView('decided')}>
+              Decided <span className="faint">&nbsp;{rows.length - pending}</span></button>
+          </div>
+        </div>
+      )}
       {rows && rows.length === 0 && <div className="card"><Empty icon="gavel" title="No appeals yet">When a citizen appeals a "no pothole" or "held" decision, it appears here.</Empty></div>}
-      {rows?.map((r) => <AppealCard key={r.id} row={r} onDecided={load} notify={notify} />)}
+      {rows && rows.length > 0 && shown.length === 0 && (
+        <div className="card"><Empty icon="task_alt" title={view === 'pending' ? 'Nothing waiting' : 'Nothing decided yet'}>{view === 'pending' ? 'Every appeal has a decision.' : ''}</Empty></div>
+      )}
+      {shown.map((r) => <AppealCard key={r.id} row={r} onDecided={load} notify={notify} />)}
       <Toast toast={toast} />
     </div>
   )

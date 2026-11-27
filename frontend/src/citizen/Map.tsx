@@ -4,7 +4,8 @@ import Map, { Layer, Popup, Source, type MapLayerMouseEvent, type MapRef } from 
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { api, type IssueDetail, type IssueFeatureCollection, type WardProps } from '../api/client'
 import { DeadlineBar, Icon, SeverityBadge, StatusPill } from '../components/ui'
-import { ago, STATUS_COLORS, STATUS_LABEL, wardLabel } from '../lib/format'
+import { ago, STATUS_COLORS, statusLabel, wardLabel } from '../lib/format'
+import { official, t } from '../lib/i18n'
 import { useLive } from '../lib/live'
 import { BENGALURU, OSM_STYLE } from '../lib/mapStyle'
 
@@ -41,14 +42,14 @@ function IssueSheet({ id, onClose, version }: { id: string; onClose: () => void;
   useEffect(() => setIssue(null), [id])
 
   return (
-    <aside className="map-sheet" aria-label="Pothole details">
+    <aside className="map-sheet" aria-label={t('Pothole details')}>
       <span className="sheet-grip" />
       <div className="spread">
         <div className="row">
           {issue && <StatusPill status={issue.status} />}
           {issue && <SeverityBadge severity={issue.severity} />}
         </div>
-        <button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="close" /></button>
+        <button className="icon-btn" onClick={onClose} aria-label={t('Close')}><Icon name="close" /></button>
       </div>
       {error && <p className="bad small">{error}</p>}
       {!issue && !error && <div className="skeleton" style={{ height: 180 }} />}
@@ -57,18 +58,18 @@ function IssueSheet({ id, onClose, version }: { id: string; onClose: () => void;
           <div>
             <h2>{wardLabel(issue)}</h2>
             <p className="small muted">
-              {issue.corporation ? `${issue.corporation} City Corporation · ` : ''}reported {ago(issue.opened_at)} · {issue.report_count} report{issue.report_count === 1 ? '' : 's'}
+              {issue.corporation ? `${t('{corp} City Corporation', { corp: issue.corporation })} · ` : ''}{t('reported {when}', { when: ago(issue.opened_at) })} · {issue.report_count === 1 ? t('1 report') : t('{n} reports', { n: issue.report_count })}
             </p>
           </div>
           <div className="facts">
-            <div><span>Responsible office</span><strong className="small">{issue.authority_name ?? 'None assigned'}</strong></div>
-            <div><span>Deadline</span><DeadlineBar opened={issue.opened_at} due={issue.due_at} overdue={issue.overdue} status={issue.status} /></div>
-            <div><span>Escalation</span><strong className="small">{issue.escalation_level === 0 ? 'Ward office' : `Level ${issue.escalation_level}`}</strong></div>
+            <div><span>{t('Responsible office')}</span><strong className="small">{issue.authority_name ?? t('None assigned')}</strong></div>
+            <div><span>{t('Deadline')}</span><DeadlineBar opened={issue.opened_at} due={issue.due_at} overdue={issue.overdue} status={issue.status} /></div>
+            <div><span>{t('Escalation')}</span><strong className="small">{issue.escalation_level === 0 ? t('Ward office') : t('Level {n}', { n: issue.escalation_level })}</strong></div>
           </div>
           <div className="row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
-            <Link className="btn btn-primary" to={`/issue/${issue.id}`}><Icon name="verified_user" size={18} /> MRV record</Link>
+            <Link className="btn btn-primary" to={`/issue/${issue.id}`}><Icon name="verified_user" size={18} /> {t('MRV record')}</Link>
             <a className="btn" target="_blank" rel="noreferrer"
-               href={`https://www.openstreetmap.org/directions?to=${issue.lat}%2C${issue.lng}`}><Icon name="directions" size={18} /> Directions</a>
+               href={`https://www.openstreetmap.org/directions?to=${issue.lat}%2C${issue.lng}`}><Icon name="directions" size={18} /> {t('Directions')}</a>
           </div>
         </>
       )}
@@ -85,6 +86,7 @@ export default function MapScreen() {
   const [selectedId, setSelectedId] = useState<string | null>(focus)
   const [wards, setWards] = useState<GeoJSON.FeatureCollection<GeoJSON.Geometry, WardProps> | null>(null)
   const [showWards, setShowWards] = useState(false)
+  const [legend, setLegend] = useState(false) // phones: the legend opens on demand
   const [wardPick, setWardPick] = useState<{ lng: number; lat: number; props: WardProps } | null>(null)
   const [on, setOn] = useState<Set<string>>(() => new Set(DEFAULT_ON))
   const [version, setVersion] = useState(0)
@@ -144,7 +146,7 @@ export default function MapScreen() {
   function nearMe() {
     navigator.geolocation?.getCurrentPosition(
       (p) => mapRef.current?.flyTo({ center: [p.coords.longitude, p.coords.latitude], zoom: 15, duration: 1000 }),
-      () => setError('Location unavailable'),
+      () => setError(t('Location unavailable')),
       { enableHighAccuracy: true, timeout: 10000 },
     )
   }
@@ -154,7 +156,7 @@ export default function MapScreen() {
 
   return (
     <main className={`map-page${selectedId ? ' sheet-open' : ''}`}>
-      <div className="map-chips" role="toolbar" aria-label="Filter by status">
+      <div className="map-chips fade-x" role="toolbar" aria-label={t('Filter by status')}>
         {FILTERS.map((f) => {
           const n = f.statuses.reduce((s, k) => s + (counts[k] ?? 0), 0)
           const active = on.has(f.key)
@@ -162,7 +164,7 @@ export default function MapScreen() {
             <button key={f.key} className={`map-chip${active ? ' on' : ''}`} aria-pressed={active}
                     onClick={() => setOn((prev) => { const next = new Set(prev); if (next.has(f.key)) next.delete(f.key); else next.add(f.key); return next })}>
               <span className="pill-dot" style={{ background: STATUS_COLORS[f.statuses[0]] }} />
-              {f.label} <span className="count">{data ? n : '…'}</span>
+              {statusLabel(f.key)} <span className="count">{data ? n : '…'}</span>
             </button>
           )
         })}
@@ -195,27 +197,28 @@ export default function MapScreen() {
         {wardPick && (
           <Popup longitude={wardPick.lng} latitude={wardPick.lat} onClose={() => setWardPick(null)} closeOnClick={false} maxWidth="260px">
             <div className="map-pop">
-              <div className="map-pop-title">Ward {wardPick.props.ward_no} · {wardPick.props.name}</div>
-              {wardPick.props.name_kn && <div className="small muted">{wardPick.props.name_kn}</div>}
-              <div className="small muted">{wardPick.props.corporation} City Corporation</div>
+              <div className="map-pop-title">{t('Ward {n}', { n: wardPick.props.ward_no })} · {official(wardPick.props.name, wardPick.props.name_kn)}</div>
+              {wardPick.props.name_kn && <div className="small muted">{official(wardPick.props.name_kn, wardPick.props.name)}</div>}
+              <div className="small muted">{t('{corp} City Corporation', { corp: wardPick.props.corporation })}</div>
             </div>
           </Popup>
         )}
       </Map>
 
-      <div className="map-legend" aria-label="Legend">
+      <div className={`map-legend${legend ? ' show' : ''}`} aria-label={t('Legend')}>
         {['open', 'escalated', 'acknowledged', 'claimed_fixed', 'verified_fixed', 'unverified'].map((s) => (
-          <span key={s}><span className="pill-dot" style={{ background: STATUS_COLORS[s] }} />{STATUS_LABEL[s]}</span>
+          <span key={s}><span className="pill-dot" style={{ background: STATUS_COLORS[s] }} />{statusLabel(s)}</span>
         ))}
-        <span className="faint">Bigger pin = more severe</span>
+        <span className="faint">{t('Bigger pin = more severe')}</span>
       </div>
 
       <div className="map-fab">
-        <button onClick={nearMe} title="Near me" aria-label="Near me"><Icon name="my_location" /></button>
-        <button onClick={() => setShowWards((v) => !v)} title="Ward boundaries" aria-pressed={showWards}
-                className={showWards ? 'btn-tonal' : ''} aria-label="Ward boundaries"><Icon name="layers" /></button>
+        <button className={`map-legend-btn${legend ? ' btn-tonal' : ''}`} onClick={() => setLegend((v) => !v)} title={t('Legend')} aria-label={t('Legend')} aria-pressed={legend}><Icon name="info" /></button>
+        <button onClick={nearMe} title={t('Near me')} aria-label={t('Near me')}><Icon name="my_location" /></button>
+        <button onClick={() => setShowWards((v) => !v)} title={t('Ward boundaries')} aria-pressed={showWards}
+                className={showWards ? 'btn-tonal' : ''} aria-label={t('Ward boundaries')}><Icon name="layers" /></button>
         <button onClick={() => mapRef.current?.flyTo({ center: [BENGALURU.longitude, BENGALURU.latitude], zoom: BENGALURU.zoom, duration: 900 })}
-                title="All Bengaluru" aria-label="All Bengaluru"><Icon name="zoom_out_map" /></button>
+                title={t('All Bengaluru')} aria-label={t('All Bengaluru')}><Icon name="zoom_out_map" /></button>
       </div>
 
       {selectedId && (

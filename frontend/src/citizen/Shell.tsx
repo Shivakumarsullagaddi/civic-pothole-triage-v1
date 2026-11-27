@@ -2,16 +2,18 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Icon, LiveChip } from '../components/ui'
 import { useCitizen } from '../lib/citizen'
+import { LangSwitch } from '../components/LangSwitch'
 import { authMessage } from '../lib/firebase'
+import { t, tk } from '../lib/i18n'
 
 const NAV = [
-  { to: '/', label: 'Report', icon: 'photo_camera', end: true },
-  { to: '/map', label: 'Map', icon: 'map' },
-  { to: '/mine', label: 'My reports', icon: 'receipt_long' },
-  { to: '/ledger', label: 'Ledger', icon: 'verified_user' },
+  { to: '/', label: tk('Report'), icon: 'photo_camera', end: true },
+  { to: '/map', label: tk('Map'), icon: 'map' },
+  { to: '/mine', label: tk('My reports'), icon: 'receipt_long' },
+  { to: '/ledger', label: tk('Ledger'), icon: 'verified_user' },
 ]
 
-export function Brand({ to = '/', sub = 'Bengaluru · GBA wards' }: { to?: string; sub?: string }) {
+export function Brand({ to = '/', sub }: { to?: string; sub?: string }) {
   return (
     <Link to={to} className="brand" aria-label="Pothole MRV home">
       <span className="brand-mark">
@@ -23,7 +25,7 @@ export function Brand({ to = '/', sub = 'Bengaluru · GBA wards' }: { to?: strin
       </span>
       <span>
         <span className="brand-name">Pothole <b>MRV</b></span>
-        <span className="brand-sub" style={{ display: 'block' }}>{sub}</span>
+        <span className="brand-sub">{sub ?? t('Bengaluru · GBA wards')}</span>
       </span>
     </Link>
   )
@@ -45,7 +47,7 @@ function Account() {
   if (!available || !ready) return null
   return (
     <div ref={ref}>
-      <button className="account-btn" onClick={() => setOpen((v) => !v)} aria-label="Account" aria-expanded={open}>
+      <button className="account-btn" onClick={() => setOpen((v) => !v)} aria-label={t('Account')} aria-expanded={open}>
         {user?.photoURL ? (
           <img className="avatar" src={user.photoURL} alt="" referrerPolicy="no-referrer" />
         ) : (
@@ -53,20 +55,20 @@ function Account() {
         )}
       </button>
       {open && (
-        <div className="account-menu" role="dialog" aria-label="Account">
+        <div className="account-menu" role="dialog" aria-label={t('Account')}>
           {user ? (
             <>
               <div>
-                <strong>{user.displayName ?? 'Signed in'}</strong>
+                <strong>{user.displayName ?? t('Signed in')}</strong>
                 <div className="small muted">{user.email}</div>
               </div>
-              <p className="small muted">Your reports show up under My reports on every device you sign in on.</p>
-              <button onClick={() => { signOut(); setOpen(false) }}><Icon name="logout" size={18} /> Sign out</button>
+              <p className="small muted">{t('Your reports show up under My reports on every device you sign in on.')}</p>
+              <button onClick={() => { signOut(); setOpen(false) }}><Icon name="logout" size={18} /> {t('Sign out')}</button>
             </>
           ) : (
             <>
-              <strong>Sign in is optional</strong>
-              <p className="small muted">You can report without an account. Sign in with Google to see your reports on every device.</p>
+              <strong>{t('Sign in is optional')}</strong>
+              <p className="small muted">{t('You can report without an account. Sign in with Google to see your reports on every device.')}</p>
               {error && <p className="small bad">{error}</p>}
               <button
                 className="btn-primary"
@@ -80,11 +82,11 @@ function Account() {
                   }
                 }}
               >
-                <Icon name="login" size={18} /> Sign in with Google
+                <Icon name="login" size={18} /> {t('Sign in with Google')}
               </button>
             </>
           )}
-          <Link to="/staff" className="small" onClick={() => setOpen(false)}>Staff portal →</Link>
+          <Link to="/staff" className="small" onClick={() => setOpen(false)}>{t('Staff portal →')}</Link>
         </div>
       )}
     </div>
@@ -100,15 +102,16 @@ export default function CitizenShell() {
     <div className="c-app">
       <header className="c-bar">
         <Brand />
-        <nav className="c-bar-links" aria-label="Main">
+        <nav className="c-bar-links" aria-label={t('Main')}>
           {NAV.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => (isActive ? 'active' : '')}>
-              <Icon name={n.icon} size={18} /> {n.label}
+              <Icon name={n.icon} size={18} /> {t(n.label)}
             </NavLink>
           ))}
         </nav>
         <div className="c-bar-right">
-          <NavLink to="/how-it-works" className="icon-btn btn" title="How the AI works" aria-label="How the AI works">
+          <LangSwitch compact />
+          <NavLink to="/how-it-works" className="icon-btn btn" title={t('How the AI works')} aria-label={t('How the AI works')}>
             <Icon name="psychology" />
           </NavLink>
           <LiveChip hideUntilLive />
@@ -116,11 +119,11 @@ export default function CitizenShell() {
         </div>
       </header>
       <Outlet />
-      <nav className="c-nav" aria-label="Main">
+      <nav className="c-nav" aria-label={t('Main')}>
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => (isActive ? 'active' : '')}>
             <span className="c-nav-icon"><Icon name={n.icon} /></span>
-            {n.label}
+            {t(n.label)}
           </NavLink>
         ))}
       </nav>

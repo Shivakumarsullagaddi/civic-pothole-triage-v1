@@ -4,6 +4,7 @@ import { useAsk } from '../components/Ask'
 import { Icon, Toast, useToast } from '../components/ui'
 import { useStaff } from '../lib/auth'
 import { ago } from '../lib/format'
+import { useCompact } from '../lib/useMedia'
 
 function OfficePicker({ value, onChange }: { value: Office | null; onChange: (o: Office | null) => void }) {
   const [q, setQ] = useState('')
@@ -44,6 +45,8 @@ export default function Accounts() {
   const [office, setOffice] = useState<Office | null>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const compact = useCompact()
+  const [adding, setAdding] = useState(false) // phones: the form opens on demand, the staff list comes first
   const [toast, notify] = useToast()
   const [dialog, ask] = useAsk()
 
@@ -89,6 +92,10 @@ export default function Accounts() {
         </div>
       </header>
 
+      {compact && !adding && (
+        <button className="btn-primary" onClick={() => setAdding(true)}><Icon name="person_add" size={18} /> Add a staff member</button>
+      )}
+      {(!compact || adding) && (
       <form className="card card-lg stack" onSubmit={create}>
         <h3 style={{ margin: 0 }}>Add a staff member</h3>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
@@ -109,25 +116,26 @@ export default function Accounts() {
           <span className="tiny faint">Creates the Firebase sign-in too. Share the temporary password privately; they can reset it from the sign-in page.</span>
         </div>
       </form>
+      )}
 
       <div className="table-wrap">
-        <table className="grid">
+        <table className="grid stack-phone">
           <thead><tr><th>Name</th><th>Role</th><th>Office</th><th>Sign-in</th><th>Last sign-in</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody>
             {!users && <tr><td colSpan={7}><div className="skeleton" style={{ height: 40 }} /></td></tr>}
             {users?.map((u) => (
               <tr key={u.id}>
                 <td><div className="cell-main">{u.name} {u.is_demo && <span className="pill pill-demo">DEMO</span>}</div><div className="cell-sub">{u.email}</div></td>
-                <td><span className={`pill ${u.role === 'admin' ? 'pill-warn' : 'pill-muted'}`}>{u.role}</span></td>
-                <td className="small">{u.authority_name ?? <span className="faint">—</span>}</td>
-                <td>
+                <td data-label="Role"><span className={`pill ${u.role === 'admin' ? 'pill-warn' : 'pill-muted'}`}>{u.role}</span></td>
+                <td data-label="Office" className="small">{u.authority_name ?? <span className="faint">—</span>}</td>
+                <td data-label="Sign-in">
                   {u.is_demo ? <span className="small faint">one-click demo</span>
                     : u.firebase_linked ? <span className="pill pill-good"><Icon name="verified_user" />Firebase</span>
                       : <span className="pill pill-warn"><Icon name="link_off" />Not linked</span>}
                 </td>
-                <td className="small">{u.last_login ? ago(u.last_login) : <span className="faint">never</span>}</td>
-                <td><span className={`pill ${u.active ? 'pill-good' : 'pill-bad'}`}>{u.active ? 'Active' : 'Disabled'}</span></td>
-                <td>
+                <td data-label="Last sign-in" className="small">{u.last_login ? ago(u.last_login) : <span className="faint">never</span>}</td>
+                <td data-label="Status"><span className={`pill ${u.active ? 'pill-good' : 'pill-bad'}`}>{u.active ? 'Active' : 'Disabled'}</span></td>
+                <td data-label="Actions">
                   <div className="row">
                     {!u.is_demo && u.firebase_linked && (
                       <button className="btn-sm" onClick={() => act(() => admin.sendReset(u.id), `Password-reset email sent to ${u.email}`)}>

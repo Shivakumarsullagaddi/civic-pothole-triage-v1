@@ -27,14 +27,14 @@
   --line-strong: #cbd5e1;
   --text: #0f172a;
   --text-2: #475569;
-  --text-3: #64748b;
+  --text-3: #566275; /* 5.6:1 on --bg: readable outdoors (WCAG AA) */
 
   --radius: 12px;
   --radius-lg: 20px;
   --shadow-1: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.05);
   --shadow-2: 0 4px 16px rgba(15, 23, 42, 0.08), 0 2px 4px rgba(15, 23, 42, 0.04);
   --shadow-3: 0 18px 48px rgba(15, 23, 42, 0.18);
-  --font: 'Google Sans', 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+  --font: 'Google Sans', 'Noto Sans Kannada', 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
   --mono: 'Google Sans Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
   --focus: 0 0 0 3px rgba(29, 78, 216, 0.35);
   color-scheme: light;
@@ -201,7 +201,7 @@ input[type='checkbox'] { width: auto; min-height: 0; }
 .pill-info { background: var(--primary-soft); color: var(--primary-strong); }
 .pill-orange { background: var(--orange-soft); color: var(--orange); }
 .pill-muted { background: var(--surface-3); color: var(--text-2); }
-.pill-demo { background: #fff4d6; color: #8a5a00; border: 1px dashed #e0b24c; font-weight: 700; letter-spacing: 0.04em; font-size: 11px; padding: 2px 8px; }
+.pill-demo { background: #fff4d6; color: #8a5a00; border: 1px dashed #e0b24c; font-weight: 700; letter-spacing: 0.04em; font-size: 12px; padding: 2px 8px; }
 
 /* Live chip */
 .live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--text-2); padding: 3px 10px; border-radius: 999px; background: var(--surface-3); }
@@ -407,3 +407,38 @@ table.grid .num { text-align: right; font-variant-numeric: tabular-nums; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
 .drawer-body > * { min-width: 0; }  /* wide content (full JSON record) never widens the drawer */
+
+/* Language switch (English / Kannada) */
+.lang-switch { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 14px; font-weight: 700; white-space: nowrap; }
+.lang-switch:hover { background: var(--surface-3); }
+.lang-switch.compact { min-width: 44px; padding: 4px 10px; justify-content: center; }
+.lang-switch .ms { color: var(--primary); }
+/* Kannada glyphs are taller and words longer: a little more line height, and labels may wrap */
+:root:lang(kn) body { line-height: 1.6; }
+:root:lang(kn) h1, :root:lang(kn) h2, :root:lang(kn) h3 { line-height: 1.4; letter-spacing: 0; }
+:root:lang(kn) .c-nav a { font-size: 12px; line-height: 1.25; text-align: center; white-space: normal; }
+
+/* Icon font not loaded yet: the ligature name (e.g. "visibility") must never widen the layout */
+.ms { width: 1em; overflow: hidden; }
+
+/* Touch screens: every control at least 48 px tall (Material 3 touch target); desktop keeps its density */
+@media (pointer: coarse) {
+  button, .btn, .tabs button { min-height: 48px; }
+  .btn-sm { min-height: 44px; padding: 6px 14px; }
+  .icon-btn { min-height: 48px; width: 48px; }
+  .seg button { min-height: 44px; }
+  input, select { min-height: 48px; }
+  .link-btn { min-height: 44px; }
+  .spoof-switch, .lang-switch { min-height: 44px; }
+}
+
+/* Swipeable rows (filters, chips): a fade at the edge says "more this way" */
+.fade-x { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+
+/* Burst photos on a phone: one frame at a time, swipe for the next (instead of three stacked photos) */
+@media (max-width: 599px) {
+  .boxed-grid { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 8px; scrollbar-width: none; padding-bottom: 2px; }
+  .boxed-grid::-webkit-scrollbar { display: none; }
+  .boxed-grid > .boxed-photo { flex: 0 0 88%; scroll-snap-align: center; }
+  .boxed-grid > .boxed-photo:only-child { flex-basis: 100%; }
+}
