@@ -1,0 +1,490 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { api, type ReportOut, type WardOut } from '../api/client'
+import BoxedPhotos, { type PhotoFrame } from '../components/BoxedPhotos'
+import { Hash, Icon, Meter, MrvChain, SeverityBadge, StatusPill, type MrvState } from '../components/ui'
+import { deviceId } from '../lib/device'
+import { pct } from '../lib/format'
+
+const BURST_FRAMES = 3
+const BURST_GAP_MS = 300
+const SEND_STEPS = ['Uploading the photos', 'Checking the photo is genuine', 'Looking for the pothole', 'Finding the responsible office']
+
+type Fix = { lat: number; lng: number; accuracy: number; at: number }
+type Shot = { blob: Blob; url: string }
+type Step = 'capture' | 'review' | 'sending' | 'result'
+type TrustSummary = { signals?: { name: string; penalty: number; detail: string; hard: boolean }[]; corroborated?: string }
+type DetectionInfo = {
+  frames?: { width: number; height: number; boxes: PhotoFrame['boxes'] }[]
+  best_frame?: number
+  severity_reasons?: string[]
+  burst_score?: number
+  model?: string
+  repair_check?: { outcome?: string; detail?: string }
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** Grab the whole video frame (edge to edge, never cropped) as a JPEG. */
+function grabFrame(video: HTMLVideoElement, canvas: HTMLCanvasElement): Promise<Blob> {
+  canvas.width = video.videoWidth
+  canvas.height = video.videoHeight
+  canvas.getContext('2d')!.drawImage(video, 0, 0, canvas.width, canvas.height)
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Capture failed'))), 'image/jpeg', 0.9),
+  )
+}
+
+/** Pair the photos this phone sent with the boxes the server found in each one. */
+function framesWithBoxes(shots: Shot[], d: DetectionInfo): PhotoFrame[] {
+  return shots.map((s, i) => ({
+    url: s.url,
+    width: d.frames?.[i]?.width ?? 0,
+    height: d.frames?.[i]?.height ?? 0,
+    boxes: d.frames?.[i]?.boxes ?? [],
+  }))
+}
+
+const OUTCOME: Record<string, { icon: string; title: string; tone: string; text: (r: ReportOut, t: TrustSummary) => string }> = {
+  accepted: {
+    icon: 'check_circle', title: 'Report accepted', tone: 'good',
+    text: (r) => (r.issue_report_count && r.issue_report_count > 1
+      ? `Merged with a pothole already on record: ${r.issue_report_count} reports now.`
+      : 'A new pothole is on record and has been sent to the responsible ward office.'),
+  },
+  needs_review: {
+    icon: 'pause_circle', title: 'Held for confirmation', tone: 'warn',
+    text: (_, t) => (t.signals?.some((s) => s.name === 'uncertain_detection')
+      ? "We're not sure this is a pothole: it could be a road marking, a patch or a shadow. It stays unverified until another person reports the same spot, or a staff member checks it."
+      : 'It shows as unverified until another person reports the same pothole.'),
+  },
+  rejected: { icon: 'block', title: 'Report not accepted', tone: 'bad', text: (r) => r.reject_reason ?? 'It did not pass the photo checks.' },
+  no_damage: {
+    icon: 'help', title: 'No pothole seen', tone: 'muted',
+    text: () => 'The model did not find a pothole in these photos, so nothing was sent. Try again closer, with the pothole in the middle of the frame.',
+  },
+}
+
+const REPAIR: Record<string, { title: string; tone: string }> = {
+  verified_fixed: { title: 'Repair confirmed: the pothole is gone', tone: 'good' },
+  reopened: { title: 'Reopened: the pothole is still there', tone: 'bad' },
+  inconclusive: { title: 'This photo could not confirm the repair', tone: 'warn' },
+}
+
+function chainFor(r: ReportOut, d: DetectionInfo): [[MrvState, string], [MrvState, string], [MrvState, string]] {
+  const repair = d.repair_check?.outcome
+  const measure: [MrvState, string] = r.state === 'rejected'
+    ? ['bad', 'Photo checks failed']
+    : r.state === 'no_damage' ? ['bad', 'No pothole found'] : ['done', `Pothole found · ${pct(d.burst_score)}`]
+  const report: [MrvState, string] = r.issue_id
+    ? r.issue_status === 'unverified' ? ['active', 'Waiting for a second report'] : ['done', 'Sent to the ward office']
+    : repair ? ['done', 'Repair check of a fixed pothole'] : ['todo', 'Not sent']
+  const verify: [MrvState, string] = repair === 'verified_fixed'
+    ? ['done', 'Repair confirmed']
+    : repair === 'reopened' ? ['bad', 'Still there: reopened'] : ['todo', 'A photo after repair confirms the fix']
+  return [measure, report, verify]
+}
+
+function AppealBox({ report, onDone }: { report: ReportOut; onDone: (r: ReportOut) => void }) {
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const appeal = report.appeal as { status?: string; reason?: string } | null | undefined
+  if (appeal?.status) {
+    const text: Record<string, string> = {
+      pending: 'Sent. A staff member will look at your photos and decide.',
+      overturned: `A staff member accepted your report${appeal.reason ? `: ${appeal.reason}` : '.'}`,
+      upheld: `A staff member agreed with the AI${appeal.reason ? `: ${appeal.reason}` : '.'}`,
+    }
+    return (
+      <div className={`card callout ${appeal.status === 'overturned' ? 'good' : appeal.status === 'upheld' ? 'warn' : 'info'}`}>
+        <h3>Appeal {appeal.status === 'pending' ? 'sent' : appeal.status}</h3>
+        <p className="small">{text[appeal.status] ?? appeal.status}</p>
+      </div>
+    )
+  }
+  return (
+    <div className="card stack">
+      <div>
+        <h3>Think the AI got it wrong?</h3>
+        <p className="small muted">Ask a person to check. A staff member sees your photos and decides, and the decision is added to the public record.</p>
+      </div>
+      <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500}
+                placeholder="What should they look at? e.g. Deep pothole on the left, it was raining" />
+      {error && <p className="small bad">{error}</p>}
+      <button disabled={busy || note.trim().length < 3} onClick={async () => {
+        setBusy(true)
+        setError(null)
+        try {
+          onDone(await api.appeal(report.id, deviceId(), note.trim()))
+        } catch (e) {
+          setError(e instanceof Error ? e.message : 'Could not send the appeal')
+        } finally {
+          setBusy(false)
+        }
+      }}>
+        <Icon name="gavel" size={18} /> Ask a person to check
+      </button>
+    </div>
+  )
+}
+
+export default function ReportScreen() {
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const streamRef = useRef<MediaStream | null>(null)
+  const uploadRef = useRef<HTMLInputElement>(null)
+  const startingRef = useRef(false)
+
+  const [cameraOn, setCameraOn] = useState(false)
+  const [cameraError, setCameraError] = useState<string | null>(null)
+  const [fix, setFix] = useState<Fix | null>(null)
+  const [gpsError, setGpsError] = useState<string | null>(null)
+  const [shots, setShots] = useState<Shot[]>([])
+  const [source, setSource] = useState<'camera' | 'upload'>('camera')
+  const [step, setStep] = useState<Step>('capture')
+  const [sendStep, setSendStep] = useState(0)
+  const [capturing, setCapturing] = useState(false)
+  const [flash, setFlash] = useState(false)
+  const [result, setResult] = useState<ReportOut | null>(null)
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [ward, setWard] = useState<WardOut | null | undefined>(undefined) // undefined = not looked up yet
+  const lastLookup = useRef<{ lat: number; lng: number } | null>(null)
+
+  // GPS: watch continuously while the page is open.
+  useEffect(() => {
+    if (!('geolocation' in navigator)) {
+      setGpsError('This browser has no location access.')
+      return
+    }
+    const id = navigator.geolocation.watchPosition(
+      (p) => {
+        setGpsError(null)
+        setFix({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy, at: p.timestamp })
+      },
+      (e) => setGpsError(e.message || 'Location unavailable'),
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },
+    )
+    return () => navigator.geolocation.clearWatch(id)
+  }, [])
+
+  // Which ward will this go to? Look up again only after moving more than ~30 m.
+  useEffect(() => {
+    if (!fix) return
+    const prev = lastLookup.current
+    if (prev && Math.abs(prev.lat - fix.lat) < 0.0003 && Math.abs(prev.lng - fix.lng) < 0.0003) return
+    lastLookup.current = { lat: fix.lat, lng: fix.lng }
+    api.wardAt(fix.lat, fix.lng).then(setWard).catch(() => setWard(undefined))
+  }, [fix])
+
+  const stopCamera = useCallback(() => {
+    streamRef.current?.getTracks().forEach((t) => t.stop())
+    streamRef.current = null
+    setCameraOn(false)
+  }, [])
+  useEffect(() => stopCamera, [stopCamera])
+  useEffect(() => () => shots.forEach((s) => URL.revokeObjectURL(s.url)), [shots])
+
+  // Walk the progress list while the server works (informative only).
+  useEffect(() => {
+    if (step !== 'sending') return
+    setSendStep(0)
+    const t = setInterval(() => setSendStep((s) => Math.min(s + 1, SEND_STEPS.length - 1)), 700)
+    return () => clearInterval(t)
+  }, [step])
+
+  async function startCamera() {
+    if (startingRef.current) return
+    startingRef.current = true
+    setCameraError(null)
+    try {
+      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+        setCameraError('The camera needs a secure (https://) address. Open the https link of this site.')
+        return
+      }
+      streamRef.current?.getTracks().forEach((t) => t.stop())
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        audio: false,
+      })
+      streamRef.current = stream
+      const video = videoRef.current
+      if (!video) {
+        stream.getTracks().forEach((t) => t.stop())
+        return
+      }
+      video.srcObject = stream
+      try {
+        await video.play()
+      } catch (e) {
+        if (e instanceof DOMException && e.name === 'AbortError') await video.play()
+        else throw e
+      }
+      setCameraOn(true)
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return
+      setCameraError(e instanceof DOMException && e.name === 'NotAllowedError'
+        ? 'Camera permission was blocked. Allow camera access in the browser and try again.'
+        : e instanceof Error ? e.message : 'Camera unavailable')
+    } finally {
+      startingRef.current = false
+    }
+  }
+
+  async function captureBurst() {
+    const video = videoRef.current
+    const canvas = canvasRef.current
+    if (!video || !canvas || !video.videoWidth) return
+    setCapturing(true)
+    setFlash(true)
+    setTimeout(() => setFlash(false), 180)
+    try {
+      const next: Shot[] = []
+      for (let i = 0; i < BURST_FRAMES; i++) {
+        if (i > 0) await sleep(BURST_GAP_MS)
+        const blob = await grabFrame(video, canvas)
+        next.push({ blob, url: URL.createObjectURL(blob) })
+      }
+      setShots(next)
+      setSource('camera')
+      setResult(null)
+      setStep('review')
+      stopCamera()
+    } finally {
+      setCapturing(false)
+    }
+  }
+
+  function onUpload(files: FileList | null) {
+    if (!files?.length) return
+    stopCamera()
+    setShots([...files].slice(0, BURST_FRAMES).map((f) => ({ blob: f, url: URL.createObjectURL(f) })))
+    setSource('upload')
+    setResult(null)
+    setStep('review')
+  }
+
+  function restart() {
+    setShots([])
+    setResult(null)
+    setSubmitError(null)
+    setStep('capture')
+  }
+
+  async function submit() {
+    if (!fix || !shots.length) return
+    setSubmitError(null)
+    setStep('sending')
+    const form = new FormData()
+    shots.forEach((s, i) => form.append('frames', s.blob, `frame_${i}.jpg`))
+    form.append('lat', String(fix.lat))
+    form.append('lng', String(fix.lng))
+    form.append('accuracy_m', String(fix.accuracy))
+    form.append('captured_at', new Date().toISOString())
+    form.append('device_id', deviceId())
+    form.append('capture_source', source)
+    try {
+      setResult(await api.createReport(form))
+      setStep('result')
+    } catch (e) {
+      setSubmitError(e instanceof Error ? e.message : 'Sending failed')
+      setStep('review')
+    }
+  }
+
+  const gpsTone = !fix ? (gpsError ? 'bad' : '') : fix.accuracy <= 20 ? 'good' : fix.accuracy <= 50 ? 'warn' : 'bad'
+  const det = (result?.detections ?? {}) as DetectionInfo
+  const trust = (result?.trust_signals ?? {}) as TrustSummary
+  const outcome = result ? OUTCOME[result.state] ?? OUTCOME.accepted : null
+  const repair = det.repair_check
+  const chain = result ? chainFor(result, det) : null
+
+  return (
+    <main className="c-main">
+      {step !== 'result' && (
+        <div className="c-page-head">
+          <h1>Report a pothole</h1>
+          <p className="muted small">Take a photo. It is checked, the pothole is measured, and it goes to the right ward office with a deadline.</p>
+        </div>
+      )}
+
+      {step !== 'result' && (
+        <section className="card ward-card" aria-live="polite">
+          <span className={`ward-icon ${!fix ? (gpsError ? 'bad' : 'muted') : ward === null ? 'bad' : ''}`}>
+            <Icon name={fix ? 'location_on' : 'location_searching'} fill={!!fix} />
+          </span>
+          <div className="ward-main">
+            {fix ? (
+              <>
+                <div className="ward-title">
+                  {ward ? `Ward ${ward.ward_no} · ${ward.name}` : ward === null ? 'Outside the GBA area' : 'Finding your ward…'}
+                </div>
+                <div className="ward-sub">
+                  {ward ? `${ward.corporation} City Corporation${ward.name_kn ? ` · ${ward.name_kn}` : ''}`
+                    : ward === null ? 'Reports here cannot be sent to a ward office.' : ''}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="ward-title">{gpsError ? 'Location unavailable' : 'Finding your location…'}</div>
+                <div className="ward-sub">{gpsError ?? 'Allow location so the report reaches the right office.'}</div>
+              </>
+            )}
+          </div>
+          {fix && <span className={`gps-chip ${gpsTone}`}><Icon name="my_location" size={14} />±{Math.round(fix.accuracy)} m</span>}
+        </section>
+      )}
+
+      {step === 'capture' && (
+        <>
+          <div className={`viewfinder${cameraOn ? ' live' : ''}`}>
+            <video ref={videoRef} playsInline muted />
+            {cameraOn && (
+              <>
+                <span className="vf-corner tl" /><span className="vf-corner tr" />
+                <span className="vf-corner bl" /><span className="vf-corner br" />
+                <span className="vf-hint">Stand 1–2 m away · keep the pothole in view</span>
+                {flash && <span className="vf-flash" />}
+              </>
+            )}
+            {!cameraOn && (
+              <div className="vf-empty">
+                <span className="vf-empty-icon"><Icon name="photo_camera" size={36} /></span>
+                <p>Point your camera at the pothole</p>
+                <button className="btn-primary btn-lg" onClick={startCamera}><Icon name="videocam" /> Open camera</button>
+              </div>
+            )}
+          </div>
+          <canvas ref={canvasRef} hidden />
+          {cameraError && <p className="bad small">{cameraError}</p>}
+          <div className="capture-bar">
+            <button className="btn-ghost btn-sm" onClick={() => uploadRef.current?.click()}>
+              <Icon name="photo_library" size={18} /> Gallery
+            </button>
+            {cameraOn ? (
+              <button className="shutter" onClick={captureBurst} disabled={capturing} aria-label="Take photo"><span /></button>
+            ) : <span />}
+            <span className="tiny faint">{cameraOn ? 'Takes 3 quick frames' : 'Gallery photos get less trust'}</span>
+          </div>
+          <input ref={uploadRef} type="file" accept="image/*" multiple hidden onChange={(e) => onUpload(e.target.files)} />
+          {!cameraOn && (
+            <div className="tips">
+              <span className="tip"><Icon name="center_focus_strong" />Pothole in the middle</span>
+              <span className="tip"><Icon name="wb_sunny" />Daylight helps</span>
+              <span className="tip"><Icon name="lock" />Photos stay private</span>
+            </div>
+          )}
+        </>
+      )}
+
+      {(step === 'review' || step === 'sending') && (
+        <section className="stack">
+          <div className="spread">
+            <h2>Check your photo</h2>
+            <span className="pill pill-muted">
+              <Icon name={source === 'camera' ? 'photo_camera' : 'photo_library'} />
+              {source === 'camera' ? `Live camera · ${shots.length} frames` : 'Gallery upload'}
+            </span>
+          </div>
+          <div className="review-photo"><img src={shots[0]?.url} alt="Your photo" /></div>
+          {shots.length > 1 && (
+            <div className="review-strip">{shots.map((s, i) => <img key={s.url} src={s.url} alt={`Frame ${i + 1}`} />)}</div>
+          )}
+          {submitError && <div className="card callout bad small">{submitError}</div>}
+          {step === 'sending' ? (
+            <div className="card" role="status">
+              <ol className="send-steps">
+                {SEND_STEPS.map((s, i) => (
+                  <li key={s} className={i < sendStep ? 'done' : i === sendStep ? 'now' : ''}>
+                    {i < sendStep ? <Icon name="check_circle" fill /> : i === sendStep ? <span className="spinner" /> : <Icon name="radio_button_unchecked" />}
+                    {s}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ) : (
+            <div className="row" style={{ display: 'grid', gridTemplateColumns: '1fr 2fr' }}>
+              <button className="btn-lg" onClick={restart}><Icon name="replay" /> Retake</button>
+              <button className="btn-primary btn-lg" onClick={submit} disabled={!fix}>
+                <Icon name="send" /> {fix ? 'Send report' : 'Waiting for location…'}
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {step === 'result' && result && outcome && (
+        <section className="stack">
+          <div className={`result-hero ${outcome.tone}`}>
+            <span className="result-icon"><Icon name={outcome.icon} fill size={28} /></span>
+            <div>
+              <h2>{outcome.title}</h2>
+              <p>{outcome.text(result, trust)}</p>
+            </div>
+          </div>
+
+          {chain && <MrvChain measure={chain[0]} report={chain[1]} verify={chain[2]} />}
+
+          {repair?.outcome && REPAIR[repair.outcome] && (
+            <div className={`card callout ${REPAIR[repair.outcome].tone}`}>
+              <h3>{REPAIR[repair.outcome].title}</h3>
+              <p className="small muted">{repair.detail}</p>
+            </div>
+          )}
+
+          {result.issue_id && (
+            <div className="card facts">
+              <div><span>Sent to</span><strong>{result.authority_name ?? 'No office (outside GBA)'}</strong></div>
+              <div><span>Ward</span><strong>{result.ward_name ?? '—'}</strong></div>
+              <div><span>Severity</span><SeverityBadge severity={result.severity} /></div>
+              <div><span>Status</span>{result.issue_status ? <StatusPill status={result.issue_status} /> : <span className="faint">—</span>}</div>
+              <div><span>Photo trust</span><Meter value={result.trust_score} label="Trust" /></div>
+            </div>
+          )}
+
+          {result.state !== 'rejected' && (
+            <div className="card">
+              <h3>What the model saw</h3>
+              <p className="small muted" style={{ marginBottom: 10 }}>
+                {det.severity_reasons?.length ? det.severity_reasons.join('; ') : 'Boxes show where the model found a pothole.'}
+              </p>
+              <BoxedPhotos frames={framesWithBoxes(shots, det)} bestFrame={det.best_frame} />
+            </div>
+          )}
+
+          {(trust.signals?.length || trust.corroborated) ? (
+            <div className="card">
+              <h3>Photo checks</h3>
+              <ul className="reasons">
+                {trust.signals?.map((s) => <li key={s.name} className={s.hard ? 'bad' : undefined}>{s.detail}</li>)}
+                {trust.corroborated && <li className="good">{trust.corroborated}</li>}
+              </ul>
+            </div>
+          ) : null}
+
+          {['no_damage', 'needs_review', 'rejected'].includes(result.state) && <AppealBox report={result} onDone={setResult} />}
+
+          <div className="card evidence-card">
+            <div className="spread"><h3 style={{ margin: 0 }}>Evidence record</h3><span className="pill pill-good"><Icon name="lock" />Sealed</span></div>
+            <div className="evidence-row"><span>Record hash</span><Hash value={result.record_sha256} /></div>
+            <div className="evidence-row"><span>Model</span><span className="small">{det.model ?? '—'}</span></div>
+            <div className="evidence-row"><span>Confidence (median of frames)</span><span className="small">{pct(det.burst_score)}</span></div>
+            <p className="tiny faint">Same photos + same model and rules give the same decision. Anyone can see this record on the public ledger.</p>
+          </div>
+
+          <div className="result-actions">
+            {result.state === 'no_damage' || result.state === 'rejected' ? (
+              <button className="btn-primary btn-lg" onClick={restart}><Icon name="photo_camera" /> Take another photo</button>
+            ) : (
+              <>
+                {result.issue_id && <Link className="btn btn-primary btn-lg" to={`/issue/${result.issue_id}`}><Icon name="verified_user" /> View MRV record</Link>}
+                {result.issue_id && <Link className="btn btn-lg" to={`/map?focus=${result.issue_id}`}><Icon name="map" /> See it on the map</Link>}
+                <button className="btn-lg btn-ghost" onClick={restart}><Icon name="add_a_photo" /> {result.state === 'needs_review' ? 'Retake closer' : 'Report another'}</button>
+              </>
+            )}
+          </div>
+        </section>
+      )}
+    </main>
+  )
+}
