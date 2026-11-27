@@ -405,3 +405,5 @@ table.grid .num { text-align: right; font-variant-numeric: tabular-nums; }
 .modal-icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); flex: none; }
 .modal-icon.danger { background: var(--red-soft); color: var(--red); }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+.drawer-body > * { min-width: 0; }  /* wide content (full JSON record) never widens the drawer */

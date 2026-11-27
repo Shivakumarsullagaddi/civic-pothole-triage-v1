@@ -55,7 +55,7 @@ export default function Reports() {
             {rows.map((r) => (
               <tr key={r.id} tabIndex={0} className={`clickable${open?.kind === 'report' && open.id === r.id ? ' selected' : ''}`}
                   onClick={() => setOpen({ kind: 'report', id: r.id })} onKeyDown={(e) => e.key === 'Enter' && setOpen({ kind: 'report', id: r.id })}>
-                <td><Thumb reportId={r.id} /></td>
+                <td><Thumb reportId={r.id} frames={r.frame_count} /></td>
                 <td title={when(r.received_at)}>
                   <div className="cell-main">{ago(r.received_at)}</div>
                   <div className="cell-sub">{r.capture_source === 'camera' ? 'live camera' : 'gallery upload'}</div>

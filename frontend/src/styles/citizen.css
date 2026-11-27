@@ -236,3 +236,14 @@ button.gps-chip { min-height: 0; border: 0; cursor: pointer; }
 
 /* Desktop: the detail panel sits on the right, so the map buttons move left of it */
 @media (min-width: 900px) { .map-page.sheet-open .map-fab { right: 432px; } }
+
+/* Round-2 review fixes */
+.two-col > * { min-width: 0; }                      /* the fairness table scrolls inside its card */
+.two-col .table-wrap { overflow-x: auto; }
+.kv > div > * { overflow-wrap: anywhere; }          /* long model file names never touch the next column */
+.vf-gallery { color: #cbd5e1; border-color: transparent; }
+.vf-gallery:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+@media (max-width: 899px) {
+  /* the capture bar stays above the bottom navigation on phones */
+  .viewfinder { max-height: max(260px, calc(100dvh - 520px)); aspect-ratio: auto; height: max(260px, calc(100dvh - 520px)); }
+}

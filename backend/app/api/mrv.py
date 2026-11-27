@@ -301,6 +301,25 @@ class AppealRow(BaseModel):
     lat: float
     lng: float
     appeal: dict
+    ai_state: str  # what the AI decided before any appeal decision
+
+
+def ai_state_of(r: Report) -> str:
+    """The AI's own decision: the state stored at filing, else the decision amendment's from_state."""
+    if (r.appeal or {}).get("ai_state"):
+        return r.appeal["ai_state"]
+    for a in (r.evidence or {}).get("amendments", []):
+        if a.get("kind", "").startswith("appeal_") and (a.get("data") or {}).get("from_state"):
+            return a["data"]["from_state"]
+    return r.state
+
+
+def appeal_row(r: Report) -> AppealRow:
+    p = to_shape(r.location)
+    return AppealRow(
+        id=r.id, received_at=r.received_at, state=r.state, severity=r.severity, trust_score=r.trust_score,
+        reasons=[s["detail"] for s in (r.trust_signals or {}).get("signals", [])], reject_reason=r.reject_reason,
+        burst_score=(r.detections or {}).get("burst_score"), lat=p.y, lng=p.x, appeal=r.appeal, ai_state=ai_state_of(r))
 
 
 class AppealDecision(BaseModel):
@@ -311,13 +330,7 @@ class AppealDecision(BaseModel):
 @router.get("/api/authority/appeals", response_model=list[AppealRow], summary="Citizen appeals, pending first")
 def appeals(_: str = Depends(require_authority), db: Session = Depends(get_db)) -> list[AppealRow]:
     rows = db.scalars(select(Report).where(Report.appeal.is_not(None)).order_by(Report.received_at.desc())).all()
-    out = []
-    for r in rows:
-        p = to_shape(r.location)
-        out.append(AppealRow(
-            id=r.id, received_at=r.received_at, state=r.state, severity=r.severity, trust_score=r.trust_score,
-            reasons=[s["detail"] for s in (r.trust_signals or {}).get("signals", [])], reject_reason=r.reject_reason,
-            burst_score=(r.detections or {}).get("burst_score"), lat=p.y, lng=p.x, appeal=r.appeal))
+    out = [appeal_row(r) for r in rows]
     return sorted(out, key=lambda a: a.appeal.get("status") != "pending")
 
 
@@ -359,11 +372,7 @@ def decide_appeal(report_id: str, body: AppealDecision, actor: str = Depends(req
                                                   "reason": reason, "issue_id": r.issue_id}, actor=actor)
     db.commit()
     db.refresh(r)
-    p = to_shape(r.location)
-    return AppealRow(id=r.id, received_at=r.received_at, state=r.state, severity=r.severity, trust_score=r.trust_score,
-                     reasons=[s["detail"] for s in (r.trust_signals or {}).get("signals", [])],
-                     reject_reason=r.reject_reason, burst_score=(r.detections or {}).get("burst_score"),
-                     lat=p.y, lng=p.x, appeal=r.appeal)
+    return appeal_row(r)
 
 
 class LabelCount(BaseModel):

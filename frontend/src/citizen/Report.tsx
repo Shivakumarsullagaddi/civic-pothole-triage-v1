@@ -188,9 +188,10 @@ export default function ReportScreen() {
     return () => clearTimeout(t)
   }, [locOn, fix])
 
-  // Live GPS wins over a hand-placed pin as soon as it arrives.
-  const where = fix ?? pin
-  const whereSource: 'gps' | 'manual' | null = fix ? 'gps' : pin ? 'manual' : null
+  // A pin the person placed wins: GPS arriving later never moves it silently. They can switch
+  // to GPS with one tap ("Use GPS instead").
+  const where = pin ?? fix
+  const whereSource: 'gps' | 'manual' | null = pin ? 'manual' : fix ? 'gps' : null
 
   // Which ward will this go to? Look up again only after moving more than ~30 m.
   useEffect(() => {
@@ -210,6 +211,11 @@ export default function ReportScreen() {
   }, [])
   useEffect(() => stopCamera, [stopCamera])
   useEffect(() => () => shots.forEach((s) => URL.revokeObjectURL(s.url)), [shots])
+
+  // Each step starts at the top, so the ward card and the result banner are in view.
+  useEffect(() => {
+    window.scrollTo({ top: 0 }) // never return this: newer browsers return a Promise
+  }, [step])
 
   // Walk the progress list while the server works (informative only).
   useEffect(() => {
@@ -305,15 +311,15 @@ export default function ReportScreen() {
     setStep('sending')
     const form = new FormData()
     shots.forEach((s, i) => form.append('frames', s.blob, `frame_${i}.jpg`))
-    if (fix) {
+    if (pin) {
+      form.append('lat', String(pin.lat))
+      form.append('lng', String(pin.lng))
+      form.append('location_source', 'manual')
+    } else if (fix) {
       form.append('lat', String(fix.lat))
       form.append('lng', String(fix.lng))
       form.append('accuracy_m', String(fix.accuracy))
       form.append('location_source', 'gps')
-    } else if (pin) {
-      form.append('lat', String(pin.lat))
-      form.append('lng', String(pin.lng))
-      form.append('location_source', 'manual')
     } // else: a gallery photo without live location: the server uses the photo's own GPS
     form.append('captured_at', new Date().toISOString())
     form.append('device_id', deviceId())
@@ -378,6 +384,11 @@ export default function ReportScreen() {
               <Icon name="push_pin" size={14} />Pin · change
             </button>
           )}
+          {whereSource === 'manual' && fix && (
+            <button className="btn-sm btn-tonal" onClick={() => setPin(null)} title="Your GPS location is available now">
+              <Icon name="my_location" size={16} />Use GPS instead (±{Math.round(fix.accuracy)} m)
+            </button>
+          )}
           {!where && !locOn && <button className="btn-sm btn-tonal" onClick={startLocation}><Icon name="my_location" size={16} />Use my location</button>}
           {offerPin && !pin && <button className="btn-sm" onClick={() => setPicking(true)}><Icon name="push_pin" size={16} />Pick on map</button>}
         </section>
@@ -400,6 +411,9 @@ export default function ReportScreen() {
                 <span className="vf-empty-icon"><Icon name="photo_camera" size={36} /></span>
                 <p>Point your camera at the pothole</p>
                 <button className="btn-primary btn-lg" onClick={startCamera}><Icon name="videocam" /> Open camera</button>
+                <button className="btn-ghost btn-sm vf-gallery" onClick={() => { startLocation(); uploadRef.current?.click() }}>
+                  <Icon name="photo_library" size={18} /> or choose from gallery
+                </button>
               </div>
             )}
           </div>
@@ -544,7 +558,7 @@ export default function ReportScreen() {
               <>
                 {result.issue_id && <Link className="btn btn-primary btn-lg" to={`/issue/${result.issue_id}`}><Icon name="verified_user" /> View MRV record</Link>}
                 {result.issue_id && <Link className="btn btn-lg" to={`/map?focus=${result.issue_id}`}><Icon name="map" /> See it on the map</Link>}
-                <button className="btn-lg btn-ghost" onClick={restart}><Icon name="add_a_photo" /> {result.state === 'needs_review' ? 'Retake closer' : 'Report another'}</button>
+                <button className="btn-lg btn-ghost" onClick={restart}><Icon name="add_a_photo" /> {result.state === 'needs_review' && trust.signals?.some((s) => s.name === 'uncertain_detection') ? 'Retake closer' : 'Report another'}</button>
               </>
             )}
           </div>

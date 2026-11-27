@@ -2451,6 +2451,10 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Appeal"
+          },
+          "ai_state": {
+            "type": "string",
+            "title": "Ai State"
           }
         },
         "type": "object",
@@ -2465,7 +2469,8 @@
           "burst_score",
           "lat",
           "lng",
-          "appeal"
+          "appeal",
+          "ai_state"
         ],
         "title": "AppealRow"
       },

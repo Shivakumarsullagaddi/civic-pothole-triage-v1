@@ -43,7 +43,8 @@ function AppealCard({ row, onDecided, notify }: { row: AppealRow; onDecided: () 
       </div>
       <div className="appeal-quote"><span className="tiny faint">Citizen says</span><br />“{a.note}”</div>
       <div className="row">
-        <span className="small muted">AI decided</span><StatePill state={row.state} />
+        <span className="small muted">AI decided</span><StatePill state={row.ai_state} />
+        {row.state !== row.ai_state && <><span className="small muted">now</span><StatePill state={row.state} /></>}
         <span className="small muted">median confidence</span><strong className="small">{pct(row.burst_score)}</strong>
         <span className="small muted">photo trust</span><Meter value={row.trust_score} label="Trust" />
       </div>

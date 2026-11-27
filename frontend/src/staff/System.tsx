@@ -4,6 +4,7 @@ import { SpoofSwitch, useAntispoof } from '../components/SpoofSwitch'
 import { Hash, Icon, LiveChip, Toast, useToast } from '../components/ui'
 import { useStaff } from '../lib/auth'
 import { when } from '../lib/format'
+import { useLive } from '../lib/live'
 
 function Check({ ok, title, detail }: { ok: boolean | null; title: string; detail: string }) {
   return (
@@ -32,6 +33,7 @@ export default function System() {
     api.versions().then(setVersions).catch(() => setVersions(null))
   }, [])
   useEffect(check, [check])
+  useLive(check) // health, versions, labels and the switch history follow changes live
 
   return (
     <div className="staff-page" style={{ maxWidth: 980 }}>

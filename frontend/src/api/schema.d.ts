@@ -795,6 +795,8 @@ export interface components {
             appeal: {
                 [key: string]: unknown;
             };
+            /** Ai State */
+            ai_state: string;
         };
         /** AuthConfig */
         AuthConfig: {

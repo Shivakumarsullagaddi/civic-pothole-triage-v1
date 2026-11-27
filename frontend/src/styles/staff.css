@@ -111,7 +111,7 @@
 .appeal-quote { padding: 10px 14px; border-left: 4px solid var(--primary); background: var(--primary-soft); border-radius: 0 10px 10px 0; font-size: 14.5px; }
 
 /* Evidence */
-.evidence-json { font-family: var(--mono); font-size: 12px; background: #0f172a; color: #e2e8f0; padding: 14px; border-radius: 12px; overflow: auto; max-height: 420px; white-space: pre; }
+.evidence-json { font-family: var(--mono); font-size: 12px; background: #0f172a; color: #e2e8f0; padding: 14px; border-radius: 12px; overflow: auto; max-height: 420px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .replay-result { display: grid; gap: 8px; }
 .check-row { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .check-row .ms { font-size: 20px; }

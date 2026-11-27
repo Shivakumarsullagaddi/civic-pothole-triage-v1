@@ -4,15 +4,27 @@ import { useLive } from '../lib/live'
 import { useAsk } from './Ask'
 import { Icon } from './ui'
 
-/** Current anti-spoofing state, refreshed live when an admin flips it. */
+// Every switch on screen (sidebar, System page, citizen notice) refreshes together after a flip.
+const reloaders = new Set<() => void>()
+export function refreshAntispoof(): void {
+  reloaders.forEach((r) => r())
+}
+
+/** Current anti-spoofing state, refreshed live when an admin flips it (here or elsewhere). */
 export function useAntispoof(): [SwitchState | null, () => void] {
   const [state, setState] = useState<SwitchState | null>(null)
   const load = useCallback(() => {
     api.antispoof().then(setState).catch(() => setState(null))
   }, [])
-  useEffect(load, [load])
+  useEffect(() => {
+    load()
+    reloaders.add(load)
+    return () => {
+      reloaders.delete(load)
+    }
+  }, [load])
   useLive(load)
-  return [state, load]
+  return [state, refreshAntispoof]
 }
 
 /**

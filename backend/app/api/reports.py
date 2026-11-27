@@ -133,7 +133,8 @@ def appeal(report_id: str, body: AppealIn, uid: str | None = Depends(citizen_uid
         raise HTTPException(409, "Only reports that were not accepted can be appealed")
     if report.appeal:
         raise HTTPException(409, "This report has already been appealed")
-    report.appeal = {"status": "pending", "note": body.note.strip(), "at": datetime.now(timezone.utc).isoformat()}
+    report.appeal = {"status": "pending", "note": body.note.strip(), "at": datetime.now(timezone.utc).isoformat(),
+                     "ai_state": report.state}
     amend(report, "appeal_filed", {"note": body.note.strip()}, actor="citizen")
     db.commit()
     db.refresh(report)

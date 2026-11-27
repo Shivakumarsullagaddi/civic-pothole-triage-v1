@@ -100,6 +100,7 @@ def test_appeal_overturned_by_staff_opens_an_issue(db_client, fake_detector, enf
     d = db_client.post(f"/api/authority/reports/{r['id']}/appeal",
                        json={"decision": "overturn", "reason": "Pothole clearly visible in frame 2"}).json()
     assert d["state"] == "accepted" and d["appeal"]["status"] == "overturned"
+    assert d["ai_state"] == "no_damage"  # staff see what the AI decided, not the new state
     after = db_client.get(f"/api/reports/{r['id']}").json()
     assert after["issue_id"] and after["issue_status"] == "open"
 

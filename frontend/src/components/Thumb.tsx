@@ -20,7 +20,10 @@ export function loadPhoto(reportId: string, index: number, original = false): Pr
 }
 
 /** A private report photo (staff only, faces and plates blurred), fetched when scrolled into view. */
-export default function Thumb({ reportId, index = 0, size = 56 }: { reportId: string | null | undefined; index?: number; size?: number }) {
+export default function Thumb({ reportId, index = 0, size = 56, frames }: {
+  reportId: string | null | undefined; index?: number; size?: number
+  frames?: number // known photo count: 0 means the photos were deleted, so nothing is fetched
+}) {
   const ref = useRef<HTMLSpanElement>(null)
   const [url, setUrl] = useState<string | null>(null)
   const [visible, setVisible] = useState(false)
@@ -34,13 +37,13 @@ export default function Thumb({ reportId, index = 0, size = 56 }: { reportId: st
   }, [])
 
   useEffect(() => {
-    if (!visible || !reportId) return
+    if (!visible || !reportId || frames === 0) return
     let alive = true
     loadPhoto(reportId, index).then((u) => alive && setUrl(u)).catch(() => alive && setUrl(null))
     return () => {
       alive = false
     }
-  }, [visible, reportId, index])
+  }, [visible, reportId, index, frames])
 
   return (
     <span ref={ref} className="thumb" style={{ width: size, height: size }}>
