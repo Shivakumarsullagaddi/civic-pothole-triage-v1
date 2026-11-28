@@ -109,6 +109,9 @@ const EVENT_LABEL: Record<string, string> = {
   routed: tk('Routed'),
 }
 
+/** Public screens show report ids as #1a2b3c4d instead of the full 36-character id. */
+const shortIds = (s: string) => s.replace(/\b([0-9a-f]{8})-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/g, '#$1')
+
 export function Timeline({ events, showActor = true }: { events: TimelineEvent[]; showActor?: boolean }) {
   if (!events.length) return <p className="faint small">{t('No history yet.')}</p>
   return (
@@ -122,7 +125,7 @@ export function Timeline({ events, showActor = true }: { events: TimelineEvent[]
               {e.to_status && <StatusPill status={e.to_status} />}
               <span className="tl-time">{when(e.at)}</span>
             </div>
-            {e.note && <div className="tl-note">{e.note}</div>}
+            {e.note && <div className="tl-note">{showActor ? e.note : shortIds(e.note)}</div>}
             {showActor && e.actor && e.actor !== 'system' && <div className="tiny faint">{t('by {actor}', { actor: e.actor })}</div>}
           </div>
         </li>

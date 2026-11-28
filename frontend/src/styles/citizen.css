@@ -278,8 +278,12 @@ table.grid th { white-space: normal; }
 .kv > div > :last-child { overflow-wrap: break-word; word-break: normal; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
-/* Map sheet with tabs: header + tabs stay, the body scrolls, actions stay under the thumb */
-.map-sheet { grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; max-height: 72%; overflow: hidden; }
+/* Map sheet with tabs: header + tabs stay, only the tab body grows/scrolls, so the action
+   buttons keep the same size and place on every tab (a grid row count broke when the grip hid). */
+.map-sheet { display: flex; flex-direction: column; max-height: 72%; overflow: hidden; }
+.map-sheet > * { flex: none; }
+.map-sheet > .sheet-body { flex: 1 1 auto; }
+.map-sheet > .sheet-actions { margin-top: auto; }
 @media (min-width: 900px) { .map-sheet { max-height: none; } .map-sheet .sheet-grip { display: none; } }
 .sheet-tabs { margin: 0 -16px; padding: 0 8px; border-bottom: 1px solid var(--line); }
 .sheet-tabs button { flex: 1 0 auto; }
