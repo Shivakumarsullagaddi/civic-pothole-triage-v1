@@ -129,7 +129,7 @@ export function IssueDrawer({ id, onClose, onChanged, onOpenReport, notify, onNe
 
   const load = useCallback(() => {
     staff.issue(id).then(setItem).catch((e: Error) => notify(e.message, 'bad'))
-  }, [id, notify])
+  }, [id, notify, user?.id, user?.role]) // another account (e.g. Demo admin) may act: fetch again
   useEffect(load, [load])
   useLive(load)
 
@@ -158,7 +158,7 @@ export function IssueDrawer({ id, onClose, onChanged, onOpenReport, notify, onNe
     const text = await ask({
       title: 'Mark this pothole fixed?', icon: 'construction', input: 'text', confirm: 'Mark fixed',
       message: 'The deadline clock stops. It closes only when a new citizen photo shows the pothole is gone.',
-      label: 'Note for the record (optional)', picks: ['Patched with cold mix', 'Patched with hot mix', 'Road resurfaced'],
+      label: 'Note for the record (optional)', picks: ['Patched with cold mix', 'Patched with hot mix', 'Road resurfaced'], initial: note,
     })
     if (text !== null) run(a.action, a.label, text)
   }
@@ -204,6 +204,7 @@ export function IssueDrawer({ id, onClose, onChanged, onOpenReport, notify, onNe
       )}
       {!item ? <div className="skeleton" style={{ height: 240 }} /> : tab === 'Overview' ? (
         <>
+          {!viewOnly && (
           <section className="card stack">
             <h3 style={{ margin: 0 }}>Take action</h3>
             {available.length === 0 ? (
@@ -226,6 +227,7 @@ export function IssueDrawer({ id, onClose, onChanged, onOpenReport, notify, onNe
               </>
             )}
           </section>
+          )}
           <section className="card facts">
             <div><span>Deadline</span><DeadlineBar opened={item.opened_at} due={item.due_at} overdue={item.overdue} status={item.status} /></div>
             <div><span>Responsible office</span><strong className="small">{item.authority_name ?? 'None assigned'}</strong></div>
@@ -343,7 +345,9 @@ function EvidenceTab({ id }: { id: string }) {
             </div>
             <Check ok={replay.inputs_intact}>Stored photos match the hashes in the record</Check>
             <Check ok={replay.record_intact}>Evidence record seal intact</Check>
-            <Check ok={replay.model_matches}>Same model file as when it was decided{!replay.model_matches && ' (or not recorded)'}</Check>
+            {!(replay as { not_scored?: boolean }).not_scored && (
+              <Check ok={replay.model_matches}>Same model file as when it was decided{!replay.model_matches && ' (or not recorded)'}</Check>
+            )}
             {replay.frames.map((f) => (
               <Check key={f.frame} ok={f.same}>Frame {f.frame + 1}: {f.stored_boxes} → {f.replay_boxes} {f.replay_boxes === 1 ? 'box' : 'boxes'} · {f.ms} ms</Check>
             ))}

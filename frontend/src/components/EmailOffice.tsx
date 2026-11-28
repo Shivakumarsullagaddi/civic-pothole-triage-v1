@@ -60,7 +60,8 @@ export function EmailOfficeSheet({ issue, sha, onClose }: { issue: EmailIssue; s
   const [body, setBody] = useState(initial.body)
   useEffect(() => setBody(initial.body), [initial.body])
 
-  const to = office?.email ?? ''
+  const [typed, setTyped] = useState('')
+  const to = office?.email ?? typed.trim()
   const mailto = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(initial.subject)}&body=${encodeURIComponent(body)}`
   const gmail = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(initial.subject)}&body=${encodeURIComponent(body)}`
     + (user?.email ? `&authuser=${encodeURIComponent(user.email)}` : '')
@@ -77,7 +78,10 @@ export function EmailOfficeSheet({ issue, sha, onClose }: { issue: EmailIssue; s
         </div>
         <div className="email-fields">
           <div><span>{t('To')}</span>
-            {to ? <strong className="email-to">{to}</strong> : <span className="small muted">{t('This office has not published an e-mail yet: add the address in your mail app.')}</span>}
+            {office?.email ? <strong className="email-to">{office.email}</strong> : (
+              <input type="email" className="email-to-input" value={typed} onChange={(e) => setTyped(e.target.value)}
+                     placeholder={t('Office e-mail (not published yet)')} aria-label={t('To')} />
+            )}
             {office?.email_is_demo && <span className="pill pill-demo" title={t('Test inbox for this demo, not an official GBA office')}>{t('DEMO ADDRESS')}</span>}
           </div>
           <div><span>{t('From')}</span><span className="small">{user?.email ?? t('your own e-mail account')}</span></div>

@@ -108,7 +108,7 @@ export default function Appeals() {
       </header>
       {error && <div className="card callout bad small">{error}</div>}
       {!rows && <div className="skeleton" style={{ height: 260 }} />}
-      {rows && rows.length > 0 && (
+      {rows && (
         <div className="toolbar">
           <div className="seg" role="tablist" aria-label="Appeals">
             <button role="tab" aria-selected={view === 'pending'} className={view === 'pending' ? 'active' : ''} onClick={() => setView('pending')}>

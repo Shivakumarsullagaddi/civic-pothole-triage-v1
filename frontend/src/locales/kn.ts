@@ -553,7 +553,6 @@ export const KN: Record<string, string> = {
   "Default mail app": "ಡೀಫಾಲ್ಟ್ ಮೇಲ್ ಆ್ಯಪ್",
   "Email the ward office": "ವಾರ್ಡ್ ಕಚೇರಿಗೆ ಇಮೇಲ್ ಮಾಡಿ",
   "To": "ಗೆ",
-  "This office has not published an e-mail yet: add the address in your mail app.": "ಈ ಕಚೇರಿ ಇನ್ನೂ ಇಮೇಲ್ ಪ್ರಕಟಿಸಿಲ್ಲ: ನಿಮ್ಮ ಮೇಲ್ ಆ್ಯಪ್‌ನಲ್ಲಿ ವಿಳಾಸ ಸೇರಿಸಿ.",
   "Test inbox for this demo, not an official GBA office": "ಈ ಡೆಮೊಗಾಗಿ ಪರೀಕ್ಷಾ ಇನ್‌ಬಾಕ್ಸ್, ಅಧಿಕೃತ GBA ಕಚೇರಿ ಅಲ್ಲ",
   "DEMO ADDRESS": "ಡೆಮೊ ವಿಳಾಸ",
   "From": "ಇಂದ",
@@ -562,4 +561,16 @@ export const KN: Record<string, string> = {
   "Message": "ಸಂದೇಶ",
   "It is sent from your own e-mail, so the office sees your address and can reply. We never send it for you.": "ಇದು ನಿಮ್ಮದೇ ಇಮೇಲ್‌ನಿಂದ ಹೋಗುತ್ತದೆ, ಹಾಗಾಗಿ ಕಚೇರಿಗೆ ನಿಮ್ಮ ವಿಳಾಸ ಕಾಣುತ್ತದೆ ಮತ್ತು ಉತ್ತರಿಸಬಹುದು. ನಾವು ನಿಮ್ಮ ಪರವಾಗಿ ಕಳುಹಿಸುವುದಿಲ್ಲ.",
   "Copy draft": "ಕರಡು ನಕಲಿಸಿ",
+
+  // ---- E-mail (2) ----
+  "Office e-mail (not published yet)": "ಕಚೇರಿ ಇಮೇಲ್ (ಇನ್ನೂ ಪ್ರಕಟಿಸಿಲ್ಲ)",
+
+  // ---- Report (3) ----
+  "Point the camera at the repaired spot. If the road is smooth, the repair is verified; if the pothole is still there, it reopens.": "ಕ್ಯಾಮೆರಾವನ್ನು ದುರಸ್ತಿಯಾದ ಜಾಗದ ಕಡೆ ತಿರುಗಿಸಿ. ರಸ್ತೆ ಸರಿಯಾಗಿದ್ದರೆ ದುರಸ್ತಿ ದೃಢಪಡುತ್ತದೆ; ಗುಂಡಿ ಇನ್ನೂ ಇದ್ದರೆ ಮತ್ತೆ ತೆರೆಯುತ್ತದೆ.",
+  "Point your camera at the repaired spot": "ಕ್ಯಾಮೆರಾವನ್ನು ದುರಸ್ತಿಯಾದ ಜಾಗದ ಕಡೆ ತಿರುಗಿಸಿ",
+  "{km} km away": "{km} ಕಿಮೀ ದೂರ",
+  "You are not at this pothole. Take the photo at the spot, so it counts for this pothole.": "ನೀವು ಈ ಗುಂಡಿಯ ಬಳಿ ಇಲ್ಲ. ಇದಕ್ಕೆ ಲೆಕ್ಕವಾಗಲು ಆ ಜಾಗದಲ್ಲೇ ಫೋಟೋ ತೆಗೆಯಿರಿ.",
+
+  // ---- Ledger (3) ----
+  "no pothole detected": "ಗುಂಡಿ ಪತ್ತೆಯಾಗಿಲ್ಲ",
 }

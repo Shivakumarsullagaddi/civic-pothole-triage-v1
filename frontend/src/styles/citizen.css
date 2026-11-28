@@ -303,14 +303,35 @@ table.grid th { white-space: normal; }
 
 /* E-mail the ward office: preview before it opens in the mail app */
 .email-sheet {
-  position: fixed; z-index: 41; left: 50%; bottom: 0; transform: translateX(-50%); width: min(620px, 100vw);
+  /* Centred without a transform: the opening animation animates transform, and would otherwise
+     fight the centring (the sheet slid in from the right, then jumped to the middle). */
+  position: fixed; z-index: 41; left: 0; right: 0; bottom: 0; margin-inline: auto; width: min(620px, 100vw);
   max-height: 92dvh; overflow: auto; display: grid; gap: 12px; padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
   background: var(--surface); border-radius: 20px 20px 0 0; box-shadow: var(--shadow-3); animation: sheet-up 0.2s ease-out;
 }
-@media (min-width: 900px) { .email-sheet { bottom: auto; top: 50%; transform: translate(-50%, -50%); border-radius: 20px; } }
+@media (min-width: 900px) {
+  .email-sheet { top: 0; bottom: 0; margin: auto; height: fit-content; border-radius: 20px; animation: fade 0.15s ease-out; }
+}
 .email-fields { display: grid; gap: 6px; }
 .email-fields > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .email-fields > div > span:first-child { width: 60px; color: var(--text-2); font-size: 13px; }
 .email-to { font-size: 14px; overflow-wrap: anywhere; }
 .email-body { font-family: var(--mono); font-size: 12.5px; line-height: 1.5; min-height: 180px; }
 .email-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+
+/* Citizen pages: the page column never grows wider than the phone (long hashes and version codes wrap) */
+.c-main { grid-template-columns: minmax(0, 1fr); }
+.c-main .mono, .c-main code, .facts > div > :last-child { overflow-wrap: anywhere; }
+
+/* Action rows (record page, map sheet): long labels (ಕನ್ನಡ) wrap inside their button, never past it */
+.action-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; }
+.action-row > *, .sheet-secondary > *, .sheet-primary, .email-actions > * {
+  white-space: normal; text-align: center; line-height: 1.25; min-width: 0; overflow-wrap: anywhere;
+}
+.sheet-secondary > *, .action-row > * { padding-inline: 6px; gap: 4px; }
+:root:lang(kn) .sheet-secondary > *, :root:lang(kn) .action-row > * { font-size: 13px; }
+.c-main a.btn, .c-main .card > button { white-space: normal; text-align: center; line-height: 1.3; }
+.c-main .card, .mrv-section-head > * { min-width: 0; }
+
+.target-chip strong.far { background: var(--amber-soft); color: var(--amber-strong); }
+.email-to-input { flex: 1 1 220px; min-height: 40px; }

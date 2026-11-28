@@ -11,6 +11,7 @@ export type AskOptions = {
   placeholder?: string
   minLength?: number
   picks?: string[] // quick reasons that fill the field
+  initial?: string // text already typed elsewhere (kept, not lost)
   confirm: string
   danger?: boolean
   icon?: string
@@ -28,7 +29,7 @@ export function useAsk(): [ReactNode, (o: AskOptions) => Promise<string | null>]
   const inputRef = useRef<HTMLInputElement>(null)
 
   const ask = useCallback((o: AskOptions) => {
-    setValue('')
+    setValue(o.initial ?? '')
     setOpts(o)
     return new Promise<string | null>((resolve) => {
       resolver.current = resolve

@@ -79,8 +79,8 @@ function IssueSheet({ id, seed, onClose, version, tab, setTab }: {
   }, [id, version])
   useEffect(() => { setIssue(null); setMrv(null) }, [id])
   useEffect(() => {
-    if (tab === 'record' && !mrv) api.issueMrv(id).then(setMrv).catch(() => setMrv(null))
-  }, [tab, id, mrv, version])
+    api.issueMrv(id).then(setMrv).catch(() => setMrv(null)) // the e-mail draft needs the latest seal too
+  }, [id, version])
 
   // Instant: what the map already knows, then the full detail when it arrives.
   const v = issue ?? (seed ? { ...seed, events: [] } as unknown as IssueDetail : null)

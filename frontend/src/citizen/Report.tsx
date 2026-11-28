@@ -364,10 +364,18 @@ export default function ReportScreen() {
             <div className="target-chip">
               <Icon name="my_location" size={18} />
               <span>{t('For the pothole in {where}', { where: wardLabel(target) })}</span>
-              {fix && <strong>{t('{m} m away', { m: Math.round(Math.hypot((fix.lat - target.lat) * 111_320, (fix.lng - target.lng) * 111_320 * Math.cos(target.lat * Math.PI / 180))) })}</strong>}
+              {fix && (() => {
+                const m = Math.round(Math.hypot((fix.lat - target.lat) * 111_320, (fix.lng - target.lng) * 111_320 * Math.cos(target.lat * Math.PI / 180)))
+                return <strong className={m > 100 ? 'far' : ''}>{m >= 1000 ? t('{km} km away', { km: (m / 1000).toFixed(1) }) : t('{m} m away', { m })}</strong>
+              })()}
             </div>
           )}
-          <p className="muted small">{t('Take a photo. It is checked, the pothole is measured, and it goes to the right ward office with a deadline.')}</p>
+          {target && fix && Math.hypot((fix.lat - target.lat) * 111_320, (fix.lng - target.lng) * 111_320 * Math.cos(target.lat * Math.PI / 180)) > 100 && (
+            <div className="card callout warn small">{t('You are not at this pothole. Take the photo at the spot, so it counts for this pothole.')}</div>
+          )}
+          <p className="muted small">{target?.status === 'claimed_fixed'
+            ? t('Point the camera at the repaired spot. If the road is smooth, the repair is verified; if the pothole is still there, it reopens.')
+            : t('Take a photo. It is checked, the pothole is measured, and it goes to the right ward office with a deadline.')}</p>
         </div>
       )}
 
@@ -430,7 +438,7 @@ export default function ReportScreen() {
             {!cameraOn && (
               <div className="vf-empty">
                 <span className="vf-empty-icon"><Icon name="photo_camera" size={36} /></span>
-                <p>{t('Point your camera at the pothole')}</p>
+                <p>{target?.status === 'claimed_fixed' ? t('Point your camera at the repaired spot') : t('Point your camera at the pothole')}</p>
                 <button className="btn-primary btn-lg" onClick={startCamera}><Icon name="videocam" /> {t('Open camera')}</button>
                 <button className="btn-ghost btn-sm vf-gallery" onClick={() => { startLocation(); uploadRef.current?.click() }}>
                   <Icon name="photo_library" size={18} /> {t('or choose from gallery')}

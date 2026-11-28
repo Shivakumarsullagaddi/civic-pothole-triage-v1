@@ -78,6 +78,8 @@ def start_scheduler():
 
 app = FastAPI(
     docs_url=None,
+    redoc_url=None,
+    openapi_url=None,  # the full schema (staff/admin routes) is not public; /docs uses /api/v1/openapi.json
     title="Pothole MRV API",
     version="1.0.0",
     lifespan=lifespan,
@@ -98,7 +100,22 @@ def public_openapi() -> dict:
     """The OpenAPI schema of the public Open API only (what /docs shows to builders)."""
     full = app.openapi()
     paths = {p: v for p, v in full["paths"].items() if p.startswith("/api/v1") and not p.startswith("/api/v1/keys")}
-    return {**full, "paths": paths, "tags": [t for t in full.get("tags", []) if t["name"] == "Open API v1"]}
+    # Keep only the schemas the public paths actually reference (directly or through other schemas).
+    schemas, wanted, todo = full.get("components", {}).get("schemas", {}), set(), [paths]
+    while todo:
+        node = todo.pop()
+        if isinstance(node, dict):
+            ref = node.get("$ref")
+            if isinstance(ref, str) and ref.startswith("#/components/schemas/"):
+                name = ref.rsplit("/", 1)[-1]
+                if name not in wanted and name in schemas:
+                    wanted.add(name)
+                    todo.append(schemas[name])
+            todo.extend(node.values())
+        elif isinstance(node, list):
+            todo.extend(node)
+    return {**full, "paths": paths, "components": {"schemas": {k: schemas[k] for k in sorted(wanted)}},
+            "tags": [t for t in full.get("tags", []) if t["name"] == "Open API v1"]}
 
 
 @app.get("/docs", include_in_schema=False)

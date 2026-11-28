@@ -153,7 +153,7 @@ export default function RecordScreen() {
         )}
       </section>
 
-      <div className="row" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)' }}>
+      <div className="action-row">
         <Link className="btn" to={`/map?focus=${issue.id}`}><Icon name="map" size={18} /> {t('Open on map')}</Link>
         {canEmail(issue.status) && <button onClick={() => setEmailing(true)}><Icon name="mail" size={18} /> {t('Email office')}</button>}
         {emailing && <EmailOfficeSheet issue={issue} sha={chain.measure.length ? chain.measure[chain.measure.length - 1].record_sha256 ?? null : null} onClose={() => setEmailing(false)} />}

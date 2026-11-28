@@ -58,13 +58,13 @@ export default function MyReports() {
               <>
                 <span className={`report-item-icon ${s.tone}`}><Icon name={s.icon} fill /></span>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 500 }}>{r.ward_name ?? (r.issue_id ? t('Outside GBA wards') : t(s.label))}</div>
+                  <div style={{ fontWeight: 500 }}>{r.ward_name ?? (r.issue_id ? t('Outside GBA wards') : (r.state === 'rejected' && r.reject_reason) ? r.reject_reason : t(s.label))}</div>
                   <div className="small muted">
                     {ago(r.received_at)} · {t(s.label)}
                     {appeal && ` · ${t(APPEAL[appeal] ?? appeal)}`}
                   </div>
                 </div>
-                {r.issue_status ? <StatusPill status={r.issue_status} /> : <Icon name="chevron_right" className="faint" />}
+                {r.issue_status ? <StatusPill status={r.issue_status} /> : r.issue_id ? <Icon name="chevron_right" className="faint" /> : null}
               </>
             )
             return r.issue_id

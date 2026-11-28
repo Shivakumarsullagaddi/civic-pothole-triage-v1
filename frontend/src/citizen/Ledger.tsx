@@ -150,7 +150,7 @@ export default function LedgerScreen() {
             <span className="tiny faint">{ago(r.received_at)}</span>
             <div className="ledger-row-meta" style={{ gridColumn: '1 / -1' }}>
               <span>{r.ward ?? (r.issue_id ? t('Outside GBA wards') : t('Not sent to an office'))}</span>
-              <span>{t('confidence {p}', { p: pct(r.burst_score) })}</span>
+              <span>{r.repair_check === 'verified_fixed' ? t('no pothole detected') : t('confidence {p}', { p: pct(r.burst_score) })}</span>
               <span className="mono">{r.rules_version ?? t('rules not versioned')}</span>
               <span>{r.record_intact ? t('✓ intact') : t('⚠ check failed')}{r.backfilled ? ` · ${t('created after the fact')}` : ''}</span>
               <Hash value={r.record_sha256} />
