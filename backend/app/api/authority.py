@@ -17,7 +17,8 @@ from app.config import get_settings
 from app.db import get_db
 from app.lifecycle.escalation import escalate_overdue
 from app.lifecycle.transitions import ACTIVE, TransitionError, apply_authority_action
-from app.models import Issue, IssueEvent, Report, User
+from app.models import Issue, IssueEvent, Report, User, Ward
+from app.pipeline.route import find_ward
 from app.mrv import amend
 from app.privacy import blurred_copy
 from app.schemas import IssueDetail, IssueEventOut, IssueOut
@@ -128,13 +129,15 @@ def summarise(r: Report) -> ReportSummary:
 @router.get("/api/authority/reports", response_model=list[ReportRow], summary="Most recent reports, newest first")
 def recent_reports(limit: int = Query(100, ge=1, le=500), state: str | None = Query(None),
                    _: str = Depends(require_authority), db: Session = Depends(get_db)) -> list[ReportRow]:
-    q = (select(Report).options(joinedload(Report.issue).joinedload(Issue.ward))
+    q = (select(Report, Ward).options(joinedload(Report.issue).joinedload(Issue.ward))
+         .outerjoin(Ward, func.ST_Contains(Ward.geom, Report.location))
          .order_by(Report.received_at.desc()).limit(limit))
     if state:
         q = q.where(Report.state.in_([s.strip() for s in state.split(",")]))
     rows = []
-    for r in db.scalars(q).unique():
+    for r, here in db.execute(q).unique():
         det, issue = r.detections or {}, r.issue
+        ward = issue.ward if issue and issue.ward else here  # where the report is, even without a pothole
         frames = det.get("frames") or []
         best = frames[det.get("best_frame") or 0] if frames else None
         rows.append(ReportRow(
@@ -142,9 +145,9 @@ def recent_reports(limit: int = Query(100, ge=1, le=500), state: str | None = Qu
             capture_source=r.capture_source, severity=r.severity, boxes=len(best["boxes"]) if best else 0,
             frame_count=len(r.photo_uris or []), reasons=reasons_of(r),
             issue_id=r.issue_id, issue_status=issue.status if issue else None,
-            ward_no=issue.ward.ward_no if issue and issue.ward else None,
-            ward_name=issue.ward.name if issue and issue.ward else None,
-            corporation=issue.ward.corporation if issue and issue.ward else None))
+            ward_no=ward.ward_no if ward else None,
+            ward_name=ward.name if ward else None,
+            corporation=ward.corporation if ward else None))
     return rows
 
 
@@ -154,10 +157,11 @@ def report_detail(report_id: str, _: str = Depends(require_authority), db: Sessi
     if r is None:
         raise HTTPException(404, "Report not found")
     p, issue, det = to_shape(r.location), r.issue, r.detections or {}
+    ward = issue.ward if issue and issue.ward else find_ward(db, p.y, p.x)
     return ReportDetail(
         **summarise(r).model_dump(), issue_id=r.issue_id, issue_status=issue.status if issue else None,
-        ward_name=f"Ward {issue.ward.ward_no} {issue.ward.name}" if issue and issue.ward else None,
-        corporation=issue.ward.corporation if issue and issue.ward else None,
+        ward_name=f"Ward {ward.ward_no} {ward.name}" if ward else None,
+        corporation=ward.corporation if ward else None,
         authority_name=issue.authority.name if issue and issue.authority else None,
         lat=p.y, lng=p.x, reject_reason=r.reject_reason,
         severity_reasons=det.get("severity_reasons", []), repair_check=det.get("repair_check"))

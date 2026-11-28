@@ -2,6 +2,7 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import accounts, authority, issues, live, mrv, public_v1, reports, settings, stats, wards
@@ -89,6 +90,7 @@ app = FastAPI(
     openapi_tags=[{"name": "Open API v1", "description": "Public data for builders: potholes, wards, fairness, evidence records."}],
 )
 app.add_exception_handler(public_v1.ApiError, public_v1.api_error_handler)
+app.add_exception_handler(RequestValidationError, public_v1.validation_error_handler)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=get_settings().cors_origins,

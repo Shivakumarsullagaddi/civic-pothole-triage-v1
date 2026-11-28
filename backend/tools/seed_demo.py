@@ -87,8 +87,13 @@ def seed(n_sites: int, seed_value: int) -> None:
     from app.main import app
 
     rng = random.Random(seed_value)
-    photos = sorted(PHOTOS.glob("*.jpg"))
+    labels = PHOTOS.parent.parent / "labels" / PHOTOS.name
+    has_pothole = lambda p: (labels / f"{p.stem}.txt").exists() and (labels / f"{p.stem}.txt").read_text().strip()
+    every = sorted(PHOTOS.glob("*.jpg"))
+    photos = [p for p in every if has_pothole(p)]            # reports: real potholes
+    clean = [p for p in every if not has_pothole(p)]         # repair checks: pothole-free road
     rng.shuffle(photos)
+    rng.shuffle(clean)
     if len(photos) < n_sites + 20:
         sys.exit(f"Need at least {n_sites + 20} photos in {PHOTOS}")
     images = iter(cv2.imread(str(p)) for p in photos)
@@ -156,6 +161,13 @@ def seed(n_sites: int, seed_value: int) -> None:
             src = cv2.imread(str(photos[idx]))
             send(client, shake(cv2.flip(src, 1), 7000 + idx), first["lat"], first["lng"])
 
+        # 6b. Three more "fixed" potholes get a real repair check: a later live photo of the spot
+        #     with no pothole in it (pothole-free road photos from the same held-out split).
+        #     The model decides; a clean photo closes the pothole as verified fixed.
+        for k, iid in enumerate(claimed[2:5]):
+            spot = client.get(f"/api/issues/{iid}").json()
+            send(client, shake(cv2.imread(str(clean[k % len(clean)])), 8000 + k), spot["lat"], spot["lng"])
+
     # 7. Spread activity over the last 30 days, recompute deadlines, then escalate overdue ones.
     now = datetime.now(timezone.utc)
     with SessionLocal() as db:
@@ -174,6 +186,13 @@ def seed(n_sites: int, seed_value: int) -> None:
         from app.lifecycle.escalation import escalate_overdue
 
         escalated = escalate_overdue(db)
+        # 8. Leave three open potholes just past their deadline, so the hourly escalation
+        #    (Cloud Scheduler) visibly moves them up during the demo.
+        late = db.scalars(select(Issue).where(Issue.id.in_(demo_issue_ids), Issue.status.in_(["open", "acknowledged"]))
+                          .order_by(Issue.opened_at).limit(3)).all()
+        for k, issue in enumerate(late):
+            issue.due_at = now - timedelta(hours=2 + 5 * k)
+        db.commit()
         stats = dict(db.execute(select(Issue.status, func.count()).where(Issue.id.in_(demo_issue_ids))
                                 .group_by(Issue.status)).all())
         states = dict(db.execute(select(Report.state, func.count()).where(Report.device_id.like(f"{DEMO}%"))

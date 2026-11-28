@@ -30,7 +30,7 @@ export function StatusPill({ status }: { status: string }) {
 const SEVERITY_BARS: Record<string, number> = { low: 1, medium: 2, high: 3, critical: 4 }
 
 export function SeverityBadge({ severity }: { severity: string | null | undefined }) {
-  if (!severity) return <span className="sev sev-none" title="Severity not scored (older report)">—</span>
+  if (!severity) return <span className="sev sev-none" title={t('Severity not scored (older report)')}>{t('Not scored')}</span>
   const n = SEVERITY_BARS[severity] ?? 0
   return (
     <span className={`sev sev-${severity}`} title={`${t('Severity')}: ${severityLabel(severity)}`}>
@@ -103,6 +103,7 @@ export type TimelineEvent = { type: string; to_status?: string | null; note?: st
 const EVENT_LABEL: Record<string, string> = {
   created: tk('Reported and routed'),
   report_added: tk('Another report'),
+  appeal_accepted: tk('Appeal accepted by staff'),
   status_changed: tk('Status changed'),
   escalated: tk('Escalated'),
   routed: tk('Routed'),

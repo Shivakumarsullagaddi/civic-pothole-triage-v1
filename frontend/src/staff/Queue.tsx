@@ -4,7 +4,7 @@ import Thumb from '../components/Thumb'
 import { DeadlineBar, Empty, Icon, LiveChip, SeverityBadge, StatusPill, Toast, useToast } from '../components/ui'
 import { useStaff } from '../lib/auth'
 import { ago, when, wardLabel } from '../lib/format'
-import { useLive } from '../lib/live'
+import { notifyLocalChange, useLive } from '../lib/live'
 import { useCompact } from '../lib/useMedia'
 import { IssueDrawer, ReportDrawer } from './Drawers'
 
@@ -76,6 +76,8 @@ export default function Queue() {
   const [toast, notify] = useToast()
   const [here, setHere] = useState<Here | null>(null)
   const [acking, setAcking] = useState<string | null>(null)
+  const office = user?.authority_name ?? null
+  const [mine, setMine] = useState(true) // officers start with their own office's potholes
 
   async function acknowledge(i: IssueRow) {
     setAcking(i.id)
@@ -83,6 +85,7 @@ export default function Queue() {
       await staff.act(i.id, 'acknowledge', null)
       notify(`Acknowledged: ${wardLabel(i)}`)
       load()
+      notifyLocalChange()
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Could not acknowledge', 'bad')
     } finally {
@@ -109,7 +112,7 @@ export default function Queue() {
   useLive(load)
 
   const counts = useMemo(() => {
-    const l = issues ?? []
+    const l = (issues ?? []).filter((i) => !(office && mine) || i.authority_name === office)
     return {
       all: l.length,
       overdue: l.filter((i) => i.overdue).length,
@@ -117,10 +120,11 @@ export default function Queue() {
       unverified: l.filter((i) => i.status === 'unverified').length,
       claimed_fixed: l.filter((i) => i.status === 'claimed_fixed').length,
     }
-  }, [issues])
+  }, [issues, office, mine])
 
   const rows = useMemo(() => {
     const list = (issues ?? []).filter((i) => {
+      if (office && mine && i.authority_name !== office) return false
       if (filter === 'overdue' && !i.overdue) return false
       if (filter === 'escalated' && !isEscalated(i)) return false
       if ((filter === 'unverified' || filter === 'claimed_fixed') && i.status !== filter) return false
@@ -136,7 +140,7 @@ export default function Queue() {
         : sort === 'activity' ? t(b.last_activity_at) - t(a.last_activity_at)
           : sort === 'severity' ? (SEVERITY_RANK[b.severity ?? ''] ?? 0) - (SEVERITY_RANK[a.severity ?? ''] ?? 0)
             : b.report_count - a.report_count)
-  }, [issues, filter, query, sort, here])
+  }, [issues, filter, query, sort, here, office, mine])
 
   async function escalateNow() {
     try {
@@ -161,6 +165,15 @@ export default function Queue() {
         <div>
           <h1>Work queue <LiveChip /></h1>
           <p className="small muted">Every pothole still open, deadline first. New reports and changes appear on their own.</p>
+          {office && (
+            <div className="office-scope">
+              <span className="pill pill-info"><Icon name="account_balance" />{office}</span>
+              <div className="seg" role="tablist" aria-label="Which potholes">
+                <button role="tab" aria-selected={mine} className={mine ? 'active' : ''} onClick={() => setMine(true)}>My office</button>
+                <button role="tab" aria-selected={!mine} className={!mine ? 'active' : ''} onClick={() => setMine(false)}>All wards</button>
+              </div>
+            </div>
+          )}
         </div>
         {user?.role === 'admin' && (
           <button onClick={escalateNow} title="Move overdue potholes up one level now (also runs every hour)">

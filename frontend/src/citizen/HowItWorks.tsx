@@ -16,9 +16,12 @@ const PRINCIPLES: [string, string, string][] = [
 
 export default function HowItWorks() {
   const [v, setV] = useState<Versions | null>(null)
+  const [card, setCard] = useState<Record<string, number>>({})
   useEffect(() => {
     api.versions().then(setV).catch(() => setV(null))
+    fetch('/api/v1/model').then((r) => (r.ok ? r.json() : null)).then((m) => m?.card && setCard(m.card)).catch(() => {})
   }, [])
+  const p1 = (k: string, fallback: string) => (typeof card[k] === 'number' ? `${Math.round(card[k] * 1000) / 10}%` : fallback)
   const rules = (v?.rules ?? {}) as Record<string, unknown>
   const sla = (rules.sla_days ?? {}) as Record<string, number>
 
@@ -35,9 +38,10 @@ export default function HowItWorks() {
           {t('A YOLO11s object detector, trained on Kaggle on public pothole photos plus road photos without potholes (lane markings, manholes) so it also learns what is not a pothole. It runs on an ordinary CPU on the server; no photo is sent to any outside AI service.')}
         </p>
         <div className="numbers">
-          <div className="tile"><div className="tile-value">71%</div><div className="tile-label">{t('of held-out close-up pothole photos confirmed')}</div></div>
-          <div className="tile"><div className="tile-value">6 / 103</div><div className="tile-label">{t('pothole-free close-ups wrongly confirmed')}</div></div>
-          <div className="tile"><div className="tile-value">1.8%</div><div className="tile-label">{t('of lane-marking and manhole photos wrongly flagged')}</div></div>
+          <div className="tile"><div className="tile-value">{p1('closeup_potholes_confirmed', '71%')}</div><div className="tile-label">{t('of held-out close-up pothole photos confirmed')}</div></div>
+          <div className="tile"><div className="tile-value">{p1('pothole_free_closeups_wrongly_confirmed', '6 / 103')}</div><div className="tile-label">{t('pothole-free close-ups wrongly confirmed')}</div></div>
+          <div className="tile"><div className="tile-value">{p1('lane_markings_and_manholes_wrongly_flagged', '1.8%')}</div><div className="tile-label">{t('of lane-marking and manhole photos wrongly flagged')}</div></div>
+          <div className="tile"><div className="tile-value">{p1('dashcam_potholes_confirmed_india', '39%')}</div><div className="tile-label">{t('dashcam potholes confirmed (India): why unsure photos wait for a second report')}</div></div>
           <div className="tile"><div className="tile-value">3</div><div className="tile-label">{t('frames per photo; the median decides')}</div></div>
         </div>
         <p className="tiny faint">{t('Measured on held-out test photos at the confirm level below. Photos the model is unsure about are held for a second report, not rejected.')}</p>

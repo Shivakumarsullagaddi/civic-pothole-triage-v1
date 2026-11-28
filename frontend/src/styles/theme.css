@@ -424,12 +424,13 @@ table.grid .num { text-align: right; font-variant-numeric: tabular-nums; }
 /* Touch screens: every control at least 48 px tall (Material 3 touch target); desktop keeps its density */
 @media (pointer: coarse) {
   button, .btn, .tabs button { min-height: 48px; }
-  .btn-sm { min-height: 44px; padding: 6px 14px; }
+  .btn-sm { min-height: 48px; padding: 6px 14px; }
+  .account-btn, .map-chip { min-height: 48px; min-width: 48px; }
   .icon-btn { min-height: 48px; width: 48px; }
   .seg button { min-height: 44px; }
   input, select { min-height: 48px; }
   .link-btn { min-height: 44px; }
-  .spoof-switch, .lang-switch { min-height: 44px; }
+  .spoof-switch, .lang-switch { min-height: 48px; }
 }
 
 /* Swipeable rows (filters, chips): a fade at the edge says "more this way" */
@@ -442,3 +443,8 @@ table.grid .num { text-align: right; font-variant-numeric: tabular-nums; }
   .boxed-grid > .boxed-photo { flex: 0 0 88%; scroll-snap-align: center; }
   .boxed-grid > .boxed-photo:only-child { flex-basis: 100%; }
 }
+
+.dev-codes { display: grid; gap: 4px; }
+.dev-code-row { display: grid; grid-template-columns: minmax(130px, auto) 1fr; gap: 10px; align-items: baseline; padding: 4px 0; scroll-margin-top: 80px; }
+.dev-code-row:target { background: var(--amber-soft); border-radius: 8px; }
+.dev-code pre, .dev-pre { white-space: pre-wrap; overflow-wrap: anywhere; }

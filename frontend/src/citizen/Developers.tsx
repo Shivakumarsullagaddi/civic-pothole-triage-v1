@@ -251,7 +251,15 @@ export default function Developers() {
   "code": "quota_exceeded",
   "instance": "/api/v1/potholes"
 }`}</code></pre>
-          <p className="tiny faint">Codes: invalid_key · rate_limited · quota_exceeded · not_found · bad_hash · ambiguous_hash · outside_gba · sign_in_required · too_many_keys</p>
+          <div className="dev-codes">
+            {[['invalid_key', 'The key is wrong or revoked: create one below.'], ['rate_limited', 'Over the per-minute limit: wait a minute or use a key.'],
+              ['quota_exceeded', 'Daily key quota used: it resets at 00:00 UTC.'], ['invalid_parameter', 'A query parameter has the wrong type or range.'],
+              ['not_found', 'No pothole, record or key with that id.'], ['bad_hash', 'Give at least 12 hex characters of the SHA-256.'],
+              ['ambiguous_hash', 'More than one record matches: give more characters.'], ['outside_gba', 'The point is outside the 369 GBA wards.'],
+              ['sign_in_required', 'Managing keys needs Google sign-in.'], ['too_many_keys', 'Revoke a key before creating a 4th.']].map(([code, text]) => (
+              <div key={code} id={`error-${code}`} className="dev-code-row"><code>{code}</code><span className="small muted">{text}</span></div>
+            ))}
+          </div>
         </section>
       </div>
 

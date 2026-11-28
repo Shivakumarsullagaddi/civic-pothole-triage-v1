@@ -20,7 +20,7 @@ GITHUB_REPO=Shivakumarsullagaddi/civic-pothole-triage_v2
 SERVICE=pothole-mrv
 AR_REPO=mrv
 SQL_INSTANCE=mrv-pg
-DB_NAME=pothole_mrv
+DB_NAME=pothole_mrv_v2   # v2: demo data regenerated with the current model (2026-11-28)
 DB_USER=mrv_app
 
 g() { gcloud --configuration=mrv --project="$PROJECT" --quiet "$@"; }

@@ -59,9 +59,27 @@ export default function StaffSignIn() {
 
       <section className="signin-form-wrap">
         <form className="signin-form" onSubmit={(e) => { e.preventDefault(); run('password', () => signIn(email, password)) }}>
+          {config?.demo_login && (
+            <div className="demo-panel">
+              <div>
+                <strong><Icon name="rocket_launch" size={18} /> Exploring or judging? Try it in one tap</strong>
+                <p className="small muted">Shared demo accounts on this demo server, clearly labelled. No password needed.</p>
+              </div>
+              <div className="demo-buttons">
+                <button type="button" className="demo-btn" disabled={!!busy} onClick={() => run('officer', () => demo('officer'))}>
+                  <strong><Icon name="badge" size={18} /> Demo officer</strong>
+                  <span>A ward engineer in the field: the office's queue, deadlines, directions, appeals</span>
+                </button>
+                <button type="button" className="demo-btn" disabled={!!busy} onClick={() => run('admin', () => demo('admin'))}>
+                  <strong><Icon name="admin_panel_settings" size={18} /> Demo admin</strong>
+                  <span>Everything an officer does, plus staff accounts, the fake-photo switch and escalation</span>
+                </button>
+              </div>
+            </div>
+          )}
           <div>
             <h2>Staff sign in</h2>
-            <p className="muted small">For ward office officers and admins. Citizens never need an account.</p>
+            <p className="muted small">For GBA ward office officers and admins. Citizens never need an account.</p>
           </div>
           <label className="field">
             <span>Work email</span>
@@ -86,22 +104,21 @@ export default function StaffSignIn() {
             <Icon name="shield_lock" size={14} /> Secured by Firebase Authentication. Your role comes from the staff list, not from the sign-in.
           </p>
 
-          {config?.demo_login && (
-            <>
-              <div className="divider">Demo access</div>
-              <div className="demo-buttons">
-                <button type="button" className="demo-btn" disabled={!!busy} onClick={() => run('admin', () => demo('admin'))}>
-                  <strong><Icon name="admin_panel_settings" size={18} /> Demo admin</strong>
-                  <span>Queue, appeals, staff accounts, escalation</span>
-                </button>
-                <button type="button" className="demo-btn" disabled={!!busy} onClick={() => run('officer', () => demo('officer'))}>
-                  <strong><Icon name="badge" size={18} /> Demo officer</strong>
-                  <span>Work the queue and decide appeals</span>
-                </button>
+          <details className="invite-card">
+            <summary><Icon name="person_add" size={18} /> New ward officer? How to get an account</summary>
+            <div className="stack" style={{ gap: 10, marginTop: 10 }}>
+              <p className="small"><strong>Accounts are invite-only.</strong> Every staff action changes a public record, so only verified GBA staff can act. There is no open sign-up.</p>
+              <ol className="invite-steps small">
+                <li>Ask your ward or zone <strong>admin</strong> to add you under <em>Staff accounts → Add a staff member</em>, with your work email and your ward office.</li>
+                <li>You receive a temporary password from them.</li>
+                <li>Sign in above, then use <em>Forgot password?</em> to set your own.</li>
+              </ol>
+              <div className="role-grid">
+                <div><strong><Icon name="badge" size={16} /> Officer</strong><span className="small muted">Works one ward office's queue: acknowledge, mark fixed, dismiss with a reason, decide citizen appeals.</span></div>
+                <div><strong><Icon name="admin_panel_settings" size={16} /> Admin</strong><span className="small muted">All of that, plus staff accounts, the fake-photo switch and escalating overdue potholes.</span></div>
               </div>
-              <p className="tiny faint" style={{ textAlign: 'center' }}>Demo accounts are clearly labelled and exist only on this demo server.</p>
-            </>
-          )}
+            </div>
+          </details>
           <Link to="/" className="small" style={{ textAlign: 'center' }}>← Back to the citizen app</Link>
         </form>
       </section>

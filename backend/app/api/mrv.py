@@ -358,7 +358,7 @@ def decide_appeal(report_id: str, body: AppealDecision, actor: str = Depends(req
                                   from_status=IssueStatus.UNVERIFIED, to_status=IssueStatus.OPEN,
                                   actor=actor, note=f"Citizen appeal accepted by staff: {reason}"))
         db.flush()
-        db.add(IssueEvent(issue_id=issue.id, type=EventType.REPORT_ADDED, actor=actor,
+        db.add(IssueEvent(issue_id=issue.id, type=EventType.APPEAL_ACCEPTED, actor=actor,
                           note=f"Report {r.id[:8]} accepted on appeal (AI said {previous}): {reason}"))
     # A person decided: store it as a training label (spoofed photos are never trained on).
     if body.decision == "overturn":

@@ -73,17 +73,24 @@ export function useLive(onChange: () => void, delayMs = 350): void {
   }, [delayMs])
 }
 
+// Stable functions: a new subscribe function on every render made React resubscribe, which
+// closed and reopened the EventSource in a loop.
+function subscribeStatus(l: Listener) {
+  statusListeners.add(l)
+  ensureSource()
+  return () => {
+    statusListeners.delete(l)
+    maybeClose()
+  }
+}
+const getStatus = () => connected
+
 /** Whether the live connection is up (for the "Live" chip). */
 export function useLiveStatus(): boolean {
-  return useSyncExternalStore(
-    (l) => {
-      statusListeners.add(l)
-      ensureSource()
-      return () => {
-        statusListeners.delete(l)
-        maybeClose()
-      }
-    },
-    () => connected,
-  )
+  return useSyncExternalStore(subscribeStatus, getStatus, getStatus)
+}
+
+/** After this tab changes data itself (an action, a decision), refresh every live view now. */
+export function notifyLocalChange(): void {
+  notify()
 }

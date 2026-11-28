@@ -335,7 +335,7 @@ export default function ReportScreen() {
   }
 
   const gpsTone = !fix ? (gpsError ? 'bad' : '') : fix.accuracy <= 20 ? 'good' : fix.accuracy <= 50 ? 'warn' : 'bad'
-  const offerPin = !fix && (!locOn || gpsError !== null || gpsSlow || (submitError ?? '').startsWith('No location'))
+  const offerPin = !fix
   const det = (result?.detections ?? {}) as DetectionInfo
   const trust = (result?.trust_signals ?? {}) as TrustSummary
   const outcome = result ? OUTCOME[result.state] ?? OUTCOME.accepted : null

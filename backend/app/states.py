@@ -25,6 +25,7 @@ class IssueStatus(StrEnum):
 class EventType(StrEnum):
     CREATED = "created"
     REPORT_ADDED = "report_added"
+    APPEAL_ACCEPTED = "appeal_accepted"
     STATUS_CHANGED = "status_changed"
     ROUTED = "routed"
     ESCALATED = "escalated"

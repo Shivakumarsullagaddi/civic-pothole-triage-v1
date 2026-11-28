@@ -101,7 +101,7 @@ export default function Accounts() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
           <label className="field"><span>Name</span><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></label>
           <label className="field"><span>Work email</span><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required /></label>
-          <label className="field"><span>Temporary password (min 8)</span><input type="text" value={form.password} minLength={8} onChange={(e) => setForm({ ...form, password: e.target.value })} required /></label>
+          <label className="field"><span>Temporary password (min 8)</span><input type="password" autoComplete="new-password" value={form.password} minLength={8} onChange={(e) => setForm({ ...form, password: e.target.value })} required /></label>
           <label className="field"><span>Role</span>
             <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as 'officer' | 'admin' })}>
               <option value="officer">Officer: works the queue and appeals</option>
@@ -113,6 +113,7 @@ export default function Accounts() {
         {notice && <div className="card callout warn small">{notice}</div>}
         <div className="row">
           <button className="btn-primary" type="submit" disabled={busy}><Icon name="person_add" size={18} />{busy ? 'Creating…' : 'Create account'}</button>
+          {compact && <button type="button" className="btn-ghost" onClick={() => setAdding(false)}>Cancel</button>}
           <span className="tiny faint">Creates the Firebase sign-in too. Share the temporary password privately; they can reset it from the sign-in page.</span>
         </div>
       </form>

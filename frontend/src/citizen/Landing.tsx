@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { v1, type V1Stats } from '../api/client'
 import { Icon } from '../components/ui'
-import { t, tk } from '../lib/i18n'
+import { t, tk, useLang } from '../lib/i18n'
 import { useLive } from '../lib/live'
 
 /*
@@ -94,6 +94,7 @@ function LoopSteps() {
 }
 
 export default function Landing() {
+  const lang = useLang()
   const [s, setS] = useState<V1Stats | null>(null)
   const [m, setM] = useState<ModelCard | null>(null)
   const load = useCallback(() => {
@@ -170,7 +171,7 @@ export default function Landing() {
             <div key={title} className="lp-step">
               <span className="lp-step-no">0{i + 1}</span>
               <span className="lp-step-icon"><Icon name={icon} /></span>
-              <strong>{t(title)} <span className="lp-kn" lang="kn">{kn}</span></strong>
+              <strong>{t(title)}{lang === 'en' && <span className="lp-kn" lang="kn"> {kn}</span>}</strong>
               <p>{t(text)}</p>
             </div>
           ))}

@@ -40,7 +40,7 @@ export default function System() {
       <header className="page-head">
         <div>
           <h1>System &amp; versions <LiveChip /></h1>
-          <p className="small muted">What is running, and exactly which model, rules and data are deciding. Runs locally: API, PostgreSQL + PostGIS, and the model on CPU.</p>
+          <p className="small muted">What is running, and exactly which model, rules and data are deciding: the API, PostgreSQL + PostGIS, and the model on CPU, with nothing sent to an outside AI service.</p>
         </div>
         <button onClick={check}><Icon name="refresh" size={18} /> Check again</button>
       </header>

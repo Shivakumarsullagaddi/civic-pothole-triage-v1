@@ -466,4 +466,12 @@ export const KN: Record<string, string> = {
   "Seen a pothole today?": "ಇಂದು ಗುಂಡಿ ನೋಡಿದಿರಾ?",
   "Ten seconds, one photo. The right office gets a deadline, and you can watch it until it is proved fixed.": "ಹತ್ತು ಸೆಕೆಂಡು, ಒಂದು ಫೋಟೋ. ಸರಿಯಾದ ಕಚೇರಿಗೆ ಗಡುವು ಸಿಗುತ್ತದೆ, ದುರಸ್ತಿ ಸಾಬೀತಾಗುವವರೆಗೆ ನೀವು ಗಮನಿಸಬಹುದು.",
   "Data: GBA ward boundaries (Dec 2025) · map © OpenStreetMap contributors": "ದತ್ತಾಂಶ: GBA ವಾರ್ಡ್ ಗಡಿಗಳು (ಡಿಸೆಂ 2025) · ನಕ್ಷೆ © OpenStreetMap ಕೊಡುಗೆದಾರರು",
+
+  // ---- Photos (3) ----
+  "{n} pothole boxes in 1 photo": "1 ಫೋಟೋದಲ್ಲಿ {n} ಗುಂಡಿ ಚೌಕಗಳು",
+  "Appeal accepted by staff": "ಸಿಬ್ಬಂದಿ ಮೇಲ್ಮನವಿ ಸ್ವೀಕರಿಸಿದ್ದಾರೆ",
+
+  // ---- Severity (2) ----
+  "Severity not scored (older report)": "ತೀವ್ರತೆ ಅಳೆದಿಲ್ಲ (ಹಳೆಯ ವರದಿ)",
+  "Not scored": "ಅಳೆದಿಲ್ಲ",
 }

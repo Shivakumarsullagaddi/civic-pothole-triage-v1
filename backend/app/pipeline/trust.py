@@ -133,9 +133,12 @@ def gps_signals(db: Session, inp: ReportInput, now: datetime) -> list[Signal]:
     elif inp.accuracy_m > 50:
         out.append(Signal("gps_accuracy", 0.3, f"poor GPS accuracy (±{inp.accuracy_m:.0f} m)"))
 
-    last = db.execute(
+    # Travel speed only makes sense for live GPS positions: a map pin or a photo's own GPS is
+    # where the pothole is, not where the phone is now.
+    last = None if inp.location_source in ("manual", "photo") else db.execute(
         select(Report.received_at, func.ST_Y(Report.location), func.ST_X(Report.location))
-        .where(Report.device_id == inp.device_id).order_by(Report.received_at.desc()).limit(1)).first()
+        .where(Report.device_id == inp.device_id, Report.location_source == "gps")
+        .order_by(Report.received_at.desc()).limit(1)).first()
     if last:
         dist = distance_m(db, (last[1], last[2]), (inp.lat, inp.lng))
         seconds = max((now - last[0]).total_seconds(), 1.0)

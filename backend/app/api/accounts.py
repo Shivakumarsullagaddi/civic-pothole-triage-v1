@@ -136,7 +136,20 @@ def demo_login(body: DemoLogin, response: Response, db: Session = Depends(get_db
                     password_hash=hash_password(secrets.token_urlsafe(32)))  # no usable password
         db.add(user)
         db.flush()
+    if body.role == "officer" and user.authority_id is None:
+        user.authority_id = busiest_ward_office(db)
+        db.flush()
     return _signed_in(user, response, db)
+
+
+def busiest_ward_office(db: Session) -> int | None:
+    """The ward-level office with the most open potholes (so the demo officer has real field work)."""
+    from app.lifecycle.transitions import ACTIVE
+    from app.models import Issue
+
+    return db.scalar(select(Issue.authority_id).join(Authority, Authority.id == Issue.authority_id)
+                     .where(Issue.status.in_(list(ACTIVE)), Authority.level == "ward")
+                     .group_by(Issue.authority_id).order_by(func.count().desc(), Issue.authority_id).limit(1))
 
 
 @router.post("/api/auth/login", response_model=UserOut)

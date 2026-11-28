@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { staff, type AppealRow, type ReportDetail } from '../api/client'
 import { Empty, Icon, LiveChip, Meter, StatePill, Toast, useToast } from '../components/ui'
 import { ago, pct, when } from '../lib/format'
-import { useLive } from '../lib/live'
+import { notifyLocalChange, useLive } from '../lib/live'
 import { ReportPhotos } from './Drawers'
 
 type Appeal = { status: string; note: string; at: string; decided_by?: string; reason?: string; decided_at?: string }
@@ -28,6 +28,7 @@ function AppealCard({ row, onDecided, notify }: { row: AppealRow; onDecided: () 
       await staff.decide(row.id, decision, reason.trim())
       notify(decision === 'overturn' ? 'Report accepted: the pothole is now on record' : 'AI decision upheld')
       onDecided()
+      notifyLocalChange()
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Could not save the decision', 'bad')
     } finally {

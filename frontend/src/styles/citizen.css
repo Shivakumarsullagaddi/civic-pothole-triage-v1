@@ -69,7 +69,7 @@
 .ward-icon.bad { background: var(--red-soft); color: var(--red); }
 .ward-icon.muted { background: var(--surface-3); color: var(--text-3); }
 .ward-main { flex: 1 1 180px; min-width: 0; }
-.ward-title { font-weight: 700; font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ward-title { font-weight: 700; font-size: 15.5px; overflow-wrap: anywhere; }
 .ward-sub { font-size: 12.5px; color: var(--text-2); }
 .gps-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; padding: 4px 8px; border-radius: 999px; background: var(--surface-3); color: var(--text-2); white-space: nowrap; }
 .gps-chip.good { background: var(--teal-soft); color: #115e57; }
@@ -208,7 +208,7 @@ a.report-item:hover { text-decoration: none; background: #fbfcff; }
 .principle { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: start; }
 .principle .ms { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); }
 .principle p { color: var(--text-2); font-size: 14px; }
-.numbers { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 
 /* Ledger tiles: a balanced 4 x 2 grid on desktop, 2 columns on phones */
 .c-main.wide .tiles { grid-template-columns: repeat(2, 1fr); }
@@ -262,3 +262,12 @@ button.gps-chip { min-height: 0; border: 0; cursor: pointer; }
 @media (max-width: 419px) {
   .c-bar .live { gap: 0; padding: 0 8px; min-height: 28px; font-size: 0; } /* just the green dot on small phones */
 }
+
+/* Map detail sheet: content packs to the top (no blank band on desktop) */
+.map-sheet { align-content: start; }
+/* Ledger "why blocked" bars: label above the bar on phones */
+@media (max-width: 599px) {
+  .bar-row { grid-template-columns: 1fr auto; }
+  .bar-label { grid-column: 1 / -1; white-space: normal; }
+}
+table.grid th { white-space: normal; }

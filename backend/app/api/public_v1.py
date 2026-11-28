@@ -62,6 +62,17 @@ TITLES = {400: "Bad request", 401: "Not signed in or invalid key", 404: "Not fou
           422: "Invalid parameter", 429: "Too many requests"}
 
 
+async def validation_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Bad query parameters: RFC 9457 on the Open API, FastAPI's usual body elsewhere."""
+    from fastapi.exception_handlers import request_validation_exception_handler
+
+    if not request.url.path.startswith("/api/v1"):
+        return await request_validation_exception_handler(request, exc)
+    errs = getattr(exc, "errors", lambda: [])()
+    detail = "; ".join(f"{'.'.join(str(p) for p in e.get('loc', [])[1:])}: {e.get('msg')}" for e in errs) or "Invalid request"
+    return api_error_handler(request, ApiError(422, "invalid_parameter", detail))
+
+
 def api_error_handler(request: Request, exc: ApiError) -> JSONResponse:
     """RFC 9457 problem details, with a stable machine-readable code."""
     body = {"type": f"{DOCS}#error-{exc.code}", "title": TITLES.get(exc.status, "Error"), "status": exc.status,

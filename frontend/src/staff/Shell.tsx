@@ -149,7 +149,7 @@ export default function StaffShell() {
         {user.is_demo && (
           <div className="demo-banner">
             <Icon name="science" size={18} />
-            <span><strong>Demo {user.role}</strong><span className="demo-long">: actions change the local demo data only.</span></span>
+            <span><strong>Demo {user.role}</strong><span className="demo-long">: a shared demo account. Changes affect only demo data.</span></span>
           </div>
         )}
         <Outlet />

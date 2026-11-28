@@ -147,3 +147,19 @@ def test_cloud_run_refuses_development_defaults(monkeypatch):
     check_production(safe)  # no error
     monkeypatch.delenv("K_SERVICE")
     check_production(unsafe)  # local development: defaults are fine
+
+
+def test_bad_parameters_use_problem_details(api):
+    r = api.get("/api/v1/wards/lookup?lat=abc&lng=77.5")
+    assert r.status_code == 422 and r.headers["content-type"].startswith("application/problem+json")
+    assert r.json()["code"] == "invalid_parameter" and "lat" in r.json()["detail"]
+
+
+def test_map_pins_are_not_impossible_travel(api, fake_detector):
+    """Two hand-placed pins far apart, seconds apart, are not a teleporting phone."""
+    files = lambda: [("frames", (f"f{i}.jpg", b, "image/jpeg")) for i, b in enumerate(burst(3, seed=21))]
+    base = {"device_id": "device-pins-1", "location_source": "manual"}
+    api.post("/api/reports", data={**base, "lat": "12.975", "lng": "77.595"}, files=files())
+    r = api.post("/api/reports", data={**base, "lat": "12.975", "lng": "77.615"}, files=[("frames", (f"g{i}.jpg", b, "image/jpeg")) for i, b in enumerate(burst(3, seed=22))]).json()
+    names = [s["name"] for s in (r.get("trust_signals") or {}).get("signals", [])]
+    assert "impossible_travel" not in names

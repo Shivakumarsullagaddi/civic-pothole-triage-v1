@@ -6,7 +6,7 @@ import { forgetPhotos, loadPhoto } from '../components/Thumb'
 import { DeadlineBar, Hash, Icon, Meter, SeverityBadge, StatePill, StatusPill, Timeline } from '../components/ui'
 import { useStaff } from '../lib/auth'
 import { ago, pct, when, wardLabel } from '../lib/format'
-import { useLive } from '../lib/live'
+import { notifyLocalChange, useLive } from '../lib/live'
 import { useMedia } from '../lib/useMedia'
 
 type Notify = (msg: string, tone?: 'good' | 'bad') => void
@@ -139,6 +139,7 @@ export function IssueDrawer({ id, onClose, onChanged, onOpenReport, notify }: {
       notify(`${label}: done`)
       load()
       onChanged()
+      notifyLocalChange()
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Action failed', 'bad')
     } finally {
@@ -166,11 +167,18 @@ export function IssueDrawer({ id, onClose, onChanged, onOpenReport, notify }: {
       subtitle={item && <>{item.corporation ? `${item.corporation} City Corporation · ` : ''}opened {ago(item.opened_at)}</>}
       onClose={onClose}
       tabs={['Overview', photosTab, 'History']}
-      footer={phone && docked.length > 0 ? docked.map((a) => (
-        <button key={a.action} className={a.kind || 'btn-tonal'} disabled={busy} onClick={() => dockAction(a)}>
-          <Icon name={a.icon} size={18} />{a.label}
-        </button>
-      )) : undefined}
+      footer={phone && item ? (
+        <>
+          <a className="btn" href={`https://www.openstreetmap.org/directions?to=${item.lat}%2C${item.lng}`} target="_blank" rel="noreferrer">
+            <Icon name="directions" size={18} />Directions
+          </a>
+          {docked.map((a) => (
+            <button key={a.action} className={a.kind || 'btn-tonal'} disabled={busy} onClick={() => dockAction(a)}>
+              <Icon name={a.icon} size={18} />{a.label}
+            </button>
+          ))}
+        </>
+      ) : undefined}
       tab={tab === 'Photos' ? photosTab : tab}
       setTab={(t) => setTab(t.startsWith('Photos') ? 'Photos' : t)}
       header={item && (
