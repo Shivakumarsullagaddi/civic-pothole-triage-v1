@@ -5,7 +5,7 @@ import BoxedPhotos, { type PhotoFrame } from '../components/BoxedPhotos'
 import { forgetPhotos, loadPhoto } from '../components/Thumb'
 import { DeadlineBar, Hash, Icon, Meter, SeverityBadge, StatePill, StatusPill, Timeline } from '../components/ui'
 import { useStaff } from '../lib/auth'
-import { ago, pct, when, wardLabel } from '../lib/format'
+import { ago, directionsUrl, pct, when, wardLabel } from '../lib/format'
 import { notifyLocalChange, useLive } from '../lib/live'
 import { useMedia } from '../lib/useMedia'
 
@@ -115,9 +115,11 @@ const ACTIONS: { action: StatusAction; label: string; icon: string; from: string
   { action: 'dismiss', label: 'Dismiss as not a pothole', icon: 'do_not_disturb_on', from: ['unverified', 'open'], kind: 'btn-danger' },
 ]
 
-export function IssueDrawer({ id, onClose, onChanged, onOpenReport, notify }: {
+export function IssueDrawer({ id, onClose, onChanged, onOpenReport, notify, onNext }: {
   id: string; onClose: () => void; onChanged: () => void; onOpenReport: (reportId: string) => void; notify: Notify
+  onNext?: () => void
 }) {
+  const { user, demo } = useStaff()
   const [item, setItem] = useState<AuthorityIssue | null>(null)
   const [tab, setTab] = useState('Overview')
   const [note, setNote] = useState('')
@@ -147,7 +149,8 @@ export function IssueDrawer({ id, onClose, onChanged, onOpenReport, notify }: {
     }
   }
 
-  const available = item ? ACTIONS.filter((a) => a.from.includes(item.status)) : []
+  const viewOnly = item ? (item as { can_act?: boolean }).can_act === false : false
+  const available = item && !viewOnly ? ACTIONS.filter((a) => a.from.includes(item.status)) : []
   // Phone dock: the forward actions. Dismissing needs a written reason, so it stays in Overview.
   const docked = available.filter((a) => a.action !== 'dismiss')
   async function dockAction(a: (typeof ACTIONS)[number]) {
@@ -169,8 +172,8 @@ export function IssueDrawer({ id, onClose, onChanged, onOpenReport, notify }: {
       tabs={['Overview', photosTab, 'History']}
       footer={phone && item ? (
         <>
-          <a className="btn" href={`https://www.openstreetmap.org/directions?to=${item.lat}%2C${item.lng}`} target="_blank" rel="noreferrer">
-            <Icon name="directions" size={18} />Directions
+          <a className="btn dock-icon" href={directionsUrl(item.lat, item.lng)} target="_blank" rel="noreferrer" aria-label="Directions" title="Directions">
+            <Icon name="directions" size={20} />
           </a>
           {docked.map((a) => (
             <button key={a.action} className={a.kind || 'btn-tonal'} disabled={busy} onClick={() => dockAction(a)}>
@@ -188,9 +191,17 @@ export function IssueDrawer({ id, onClose, onChanged, onOpenReport, notify }: {
           {item.overdue && <span className="pill pill-bad"><Icon name="timer_off" />Overdue</span>}
           {item.escalation_level > 0 && <span className="pill pill-orange"><Icon name="keyboard_double_arrow_up" />Level {item.escalation_level}</span>}
           <a className="small" href={`/issue/${item.id}`} target="_blank" rel="noreferrer" style={{ marginLeft: 'auto' }}>Public record ↗</a>
+          {onNext && <button className="btn-sm" onClick={onNext}>Next pothole <Icon name="arrow_forward" size={16} /></button>}
         </div>
       )}
     >
+      {item && viewOnly && (
+        <div className="card callout warn small" role="status">
+          <strong>View only.</strong> This pothole belongs to {item.authority_name ?? 'another office'}; you are signed in for {user?.authority_name ?? 'a different office'}.
+          Its own ward office, an office above it, or an admin can act on it.
+          {user?.is_demo && <div style={{ marginTop: 8 }}><button className="btn-sm" onClick={() => demo('admin')}><Icon name="admin_panel_settings" size={16} />Switch to Demo admin to act</button></div>}
+        </div>
+      )}
       {!item ? <div className="skeleton" style={{ height: 240 }} /> : tab === 'Overview' ? (
         <>
           <section className="card stack">
@@ -325,15 +336,16 @@ function EvidenceTab({ id }: { id: string }) {
         </div>
         {replay && (
           <div className="replay-result">
-            <div className={`card callout ${replay.identical ? 'good' : 'warn'}`}>
-              <strong>{replay.identical ? 'Identical result: the decision is reproducible.' : 'The result differs from the stored one.'}</strong>
+            <div className={`card callout ${replay.identical ? 'good' : (replay as { not_scored?: boolean }).not_scored ? 'info' : 'warn'}`}>
+              <strong>{replay.identical ? 'Identical result: the decision is reproducible.'
+                : (replay as { not_scored?: boolean }).not_scored ? 'Not scored by the model: nothing to replay.' : 'The result differs from the stored one.'}</strong>
               {replay.note && <p className="small">{replay.note}</p>}
             </div>
             <Check ok={replay.inputs_intact}>Stored photos match the hashes in the record</Check>
             <Check ok={replay.record_intact}>Evidence record seal intact</Check>
             <Check ok={replay.model_matches}>Same model file as when it was decided{!replay.model_matches && ' (or not recorded)'}</Check>
             {replay.frames.map((f) => (
-              <Check key={f.frame} ok={f.same}>Frame {f.frame + 1}: {f.stored_boxes} → {f.replay_boxes} boxes · {f.ms} ms</Check>
+              <Check key={f.frame} ok={f.same}>Frame {f.frame + 1}: {f.stored_boxes} → {f.replay_boxes} {f.replay_boxes === 1 ? 'box' : 'boxes'} · {f.ms} ms</Check>
             ))}
             <p className="small muted">Median confidence: stored {pct(replay.stored_burst_score)} → replay {pct(replay.replay_burst_score)}</p>
           </div>

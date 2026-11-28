@@ -84,7 +84,7 @@ export default function System() {
           </div>
           <p className="small muted">
             Every office action, decided appeal, two-device confirmation and repair check is stored as a label on the full
-            original photos, ready for a later retraining run on Kaggle (<code>tools/export_training_labels.py</code>).
+            original photos, ready for retraining on Google Cloud Vertex AI after the release gate (<code>tools/export_training_labels.py</code>).
             Nothing is trained automatically.
           </p>
           <div className="table-wrap" style={{ border: 0 }}>

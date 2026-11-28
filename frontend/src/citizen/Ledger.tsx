@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, type Ledger, type Stats } from '../api/client'
 import { Hash, Icon, StatePill, StatusPill } from '../components/ui'
-import { ago, pct, when } from '../lib/format'
+import { ago, corporationName, pct, reasonLabel, when } from '../lib/format'
 import { t } from '../lib/i18n'
 import { useLive } from '../lib/live'
 
@@ -88,7 +88,7 @@ export default function LedgerScreen() {
               <tbody>
                 {ledger.fairness.map((f) => (
                   <tr key={f.corporation}>
-                    <td className="cell-main">{f.corporation}</td>
+                    <td className="cell-main">{corporationName(f.corporation)}</td>
                     <td className="num" data-label={t('Open')}>{f.open}</td>
                     <td className={`num ${f.overdue ? 'bad' : ''}`} data-label={t('Overdue')}>{f.overdue}</td>
                     <td className="num" data-label={t('Verified fixed')}>{f.verified_fixed}</td>
@@ -106,7 +106,7 @@ export default function LedgerScreen() {
           <h3>{t('Why reports were blocked or held')}</h3>
           {stats.blocked_reasons.map((r) => (
             <div key={r.key} className="bar-row" title={`${r.key}: ${r.count}`}>
-              <span className="bar-label">{r.key}</span>
+              <span className="bar-label">{reasonLabel(r.key)}</span>
               <span className="bar-track"><span className="bar-fill" style={{ width: `${(r.count / maxReason) * 100}%` }} /></span>
               <span className="bar-value">{r.count}</span>
             </div>
@@ -141,7 +141,9 @@ export default function LedgerScreen() {
         {ledger.records.map((r) => (
           <div key={r.report_ref} className="ledger-row">
             <div className="row">
-              <StatePill state={r.state} />
+              {r.repair_check === 'verified_fixed'
+                ? <span className="pill pill-good"><Icon name="check_circle" fill />{t('Road clear: repair verified')}</span>
+                : <StatePill state={r.state} />}
               {r.issue_status && <StatusPill status={r.issue_status} />}
               {r.appeal && <span className="pill pill-info"><Icon name="gavel" />{t(r.appeal === 'pending' ? 'appeal waiting' : r.appeal === 'overturned' ? 'appeal accepted' : r.appeal === 'upheld' ? 'appeal not accepted' : 'Appeals')}</span>}
             </div>

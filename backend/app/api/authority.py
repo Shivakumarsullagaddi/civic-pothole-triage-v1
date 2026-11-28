@@ -19,6 +19,7 @@ from app.lifecycle.escalation import escalate_overdue
 from app.lifecycle.transitions import ACTIVE, TransitionError, apply_authority_action
 from app.models import Issue, IssueEvent, Report, User, Ward
 from app.pipeline.route import find_ward
+from app.offices import can_act
 from app.mrv import amend
 from app.privacy import blurred_copy
 from app.schemas import IssueDetail, IssueEventOut, IssueOut
@@ -71,6 +72,7 @@ class ReportSummary(BaseModel):
 
 class AuthorityIssue(IssueDetail):
     reports: list[ReportSummary]
+    can_act: bool = True  # False: another ward's pothole, view only for this officer
 
 
 class AuthorityIssueRow(IssueOut):
@@ -192,7 +194,8 @@ def work_list(
 
 
 @router.get("/api/authority/issues/{issue_id}", response_model=AuthorityIssue)
-def work_item(issue_id: str, _: str = Depends(require_authority), db: Session = Depends(get_db)) -> AuthorityIssue:
+def work_item(issue_id: str, _: str = Depends(require_authority), user: User | None = Depends(current_user),
+              db: Session = Depends(get_db)) -> AuthorityIssue:
     issue = db.get(Issue, issue_id)
     if issue is None:
         raise HTTPException(404, "Issue not found")
@@ -201,7 +204,7 @@ def work_item(issue_id: str, _: str = Depends(require_authority), db: Session = 
         **issue_out(issue),
         events=[IssueEventOut(type=e.type, from_status=e.from_status, to_status=e.to_status,
                               actor=e.actor, note=e.note, at=e.at) for e in issue.events],
-        reports=reports)
+        reports=reports, can_act=can_act(user, issue))
 
 
 @router.get("/api/authority/reports/{report_id}/frames/{index}", summary="A report photo (authority only)")
@@ -236,10 +239,13 @@ def report_frame(report_id: str, index: int, original: bool = Query(False, descr
 
 @router.post("/api/issues/{issue_id}/status", response_model=IssueDetail)
 def change_status(issue_id: str, body: StatusChange, actor: str = Depends(require_authority),
-                  db: Session = Depends(get_db)) -> IssueDetail:
+                  user: User | None = Depends(current_user), db: Session = Depends(get_db)) -> IssueDetail:
     issue = db.get(Issue, issue_id)
     if issue is None:
         raise HTTPException(404, "Issue not found")
+    if not can_act(user, issue):
+        office = issue.authority.name if issue.authority else "another office"
+        raise HTTPException(403, f"This pothole belongs to {office}. You can view it; its own office, an office above it or an admin can act.")
     try:
         apply_authority_action(db, issue, body.action, actor, body.note)
     except TransitionError as exc:

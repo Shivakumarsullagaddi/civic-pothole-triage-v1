@@ -77,6 +77,7 @@ def start_scheduler():
 
 
 app = FastAPI(
+    docs_url=None,
     title="Pothole MRV API",
     version="1.0.0",
     lifespan=lifespan,
@@ -90,6 +91,22 @@ app = FastAPI(
     openapi_tags=[{"name": "Open API v1", "description": "Public data for builders: potholes, wards, fairness, evidence records."}],
 )
 app.add_exception_handler(public_v1.ApiError, public_v1.api_error_handler)
+
+
+@app.get("/api/v1/openapi.json", include_in_schema=False)
+def public_openapi() -> dict:
+    """The OpenAPI schema of the public Open API only (what /docs shows to builders)."""
+    full = app.openapi()
+    paths = {p: v for p, v in full["paths"].items() if p.startswith("/api/v1") and not p.startswith("/api/v1/keys")}
+    return {**full, "paths": paths, "tags": [t for t in full.get("tags", []) if t["name"] == "Open API v1"]}
+
+
+@app.get("/docs", include_in_schema=False)
+def docs():
+    from fastapi.openapi.docs import get_swagger_ui_html
+
+    return get_swagger_ui_html(openapi_url="/api/v1/openapi.json", title="Pothole MRV Open API v1")
+
 app.add_exception_handler(RequestValidationError, public_v1.validation_error_handler)
 app.add_middleware(
     CORSMiddleware,

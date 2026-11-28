@@ -163,3 +163,69 @@ def test_map_pins_are_not_impossible_travel(api, fake_detector):
     r = api.post("/api/reports", data={**base, "lat": "12.975", "lng": "77.615"}, files=[("frames", (f"g{i}.jpg", b, "image/jpeg")) for i, b in enumerate(burst(3, seed=22))]).json()
     names = [s["name"] for s in (r.get("trust_signals") or {}).get("signals", [])]
     assert "impossible_travel" not in names
+
+
+def test_docs_show_only_the_public_api(api):
+    paths = api.get("/api/v1/openapi.json").json()["paths"]
+    assert paths and all(p.startswith("/api/v1") for p in paths)
+    assert not any("admin" in p or "keys" in p for p in paths)
+    assert api.get("/docs").status_code == 200
+
+
+def test_rate_limit_ip_cannot_be_forged_on_cloud_run(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.netutil import client_ip
+
+    req = SimpleNamespace(headers={"x-forwarded-for": "6.6.6.6, 203.0.113.7"}, client=SimpleNamespace(host="169.254.1.1"))
+    monkeypatch.setenv("K_SERVICE", "pothole-mrv")
+    assert client_ip(req) == "203.0.113.7"  # the address Google's front end appended
+    monkeypatch.delenv("K_SERVICE")
+    assert client_ip(req) == "169.254.1.1"
+
+
+def test_shared_demo_admin_cannot_break_the_demo(api, monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "demo_login", True)
+    api.post("/api/auth/demo", json={"role": "officer"})
+    api.post("/api/auth/demo", json={"role": "admin"})
+    users = api.get("/api/admin/users").json()
+    officer = next(u for u in users if u["is_demo"] and u["role"] == "officer")
+    r = api.patch(f"/api/admin/users/{officer['id']}", json={"active": False})
+    assert r.status_code == 403
+    report = api.get("/api/authority/reports").json()[0]["id"]
+    assert api.delete(f"/api/admin/reports/{report}?reason=testing%20delete").status_code == 403
+
+
+def test_officers_act_only_on_their_own_ward(api, monkeypatch):
+    """A ward officer may act on their ward's potholes; another ward's pothole is view only."""
+    from sqlalchemy import select
+
+    from app.config import get_settings
+    from app.db import SessionLocal
+    from app.models import Authority, User
+
+    monkeypatch.setattr(get_settings(), "demo_login", True)
+    pothole = api.get("/api/v1/potholes").json()["features"][0]["id"]
+    api.post("/api/auth/demo", json={"role": "officer"})
+    with SessionLocal() as db:  # put the demo officer in a different ward office
+        other = db.scalar(select(Authority).where(Authority.key.like("ward:%"), Authority.name.like("%Beta%")))
+        officer = db.scalar(select(User).where(User.email == "demo-officer@demo.invalid"))
+        officer.authority_id = other.id
+        db.commit()
+    assert api.get(f"/api/authority/issues/{pothole}").json()["can_act"] is False
+    r = api.post(f"/api/issues/{pothole}/status", json={"action": "acknowledge"})
+    assert r.status_code == 403 and "belongs to" in r.json()["detail"]
+    api.post("/api/auth/demo", json={"role": "admin"})  # admins act anywhere
+    assert api.post(f"/api/issues/{pothole}/status", json={"action": "acknowledge"}).status_code == 200
+
+
+def test_office_email_is_a_labelled_demo_plus_address(api, monkeypatch):
+    from app.config import get_settings
+
+    pothole = api.get("/api/v1/potholes").json()["features"][0]["id"]
+    assert api.get(f"/api/issues/{pothole}/office").json()["email"] is None  # nothing configured
+    monkeypatch.setattr(get_settings(), "demo_office_inbox", "potholemrv.demo@gmail.com")
+    o = api.get(f"/api/issues/{pothole}/office").json()
+    assert o["email_is_demo"] is True and o["email"].startswith("potholemrv.demo+ward-") and o["email"].endswith("@gmail.com")

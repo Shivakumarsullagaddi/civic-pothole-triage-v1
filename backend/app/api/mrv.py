@@ -269,6 +269,7 @@ class ReplayFrame(BaseModel):
 
 class Replay(BaseModel):
     model: dict | None
+    not_scored: bool = False
     inputs_intact: bool
     record_intact: bool
     model_matches: bool

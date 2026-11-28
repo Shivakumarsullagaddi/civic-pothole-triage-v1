@@ -271,3 +271,42 @@ button.gps-chip { min-height: 0; border: 0; cursor: pointer; }
   .bar-label { grid-column: 1 / -1; white-space: normal; }
 }
 table.grid th { white-space: normal; }
+
+@media (max-width: 599px) { .review-photo img { max-height: 38dvh; } }
+@media (min-width: 900px) { .c-bar .brand-sub { max-width: none; } }
+@media (max-width: 419px) { .c-bar-right { gap: 4px; } .c-bar .lang-switch.compact { min-width: 40px; padding: 4px 8px; } }
+.kv > div > :last-child { overflow-wrap: break-word; word-break: normal; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+/* Map sheet with tabs: header + tabs stay, the body scrolls, actions stay under the thumb */
+.map-sheet { grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; max-height: 72%; overflow: hidden; }
+@media (min-width: 900px) { .map-sheet { max-height: none; } .map-sheet .sheet-grip { display: none; } }
+.sheet-tabs { margin: 0 -16px; padding: 0 8px; border-bottom: 1px solid var(--line); }
+.sheet-tabs button { flex: 1 0 auto; }
+.sheet-body { overflow: auto; min-height: 0; padding-right: 2px; }
+.sheet-actions { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.sheet-primary { width: 100%; }
+.sheet-secondary { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
+.sheet-secondary > * { min-width: 0; padding-inline: 8px; }
+.record-row { display: grid; gap: 6px; padding: 10px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+.seal-check { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.seal-check code { font-family: var(--mono); background: var(--surface-3); padding: 2px 6px; border-radius: 6px; }
+.seal-check .good, .seal-check .bad { display: inline-flex; align-items: center; gap: 4px; }
+
+/* "Add your photo" to a pothole from the map */
+.target-chip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; padding: 6px 12px; border-radius: 999px; background: var(--primary-soft); color: var(--primary-strong); font-size: 13.5px; }
+.target-chip strong { background: var(--surface); padding: 1px 8px; border-radius: 999px; }
+
+/* E-mail the ward office: preview before it opens in the mail app */
+.email-sheet {
+  position: fixed; z-index: 41; left: 50%; bottom: 0; transform: translateX(-50%); width: min(620px, 100vw);
+  max-height: 92dvh; overflow: auto; display: grid; gap: 12px; padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  background: var(--surface); border-radius: 20px 20px 0 0; box-shadow: var(--shadow-3); animation: sheet-up 0.2s ease-out;
+}
+@media (min-width: 900px) { .email-sheet { bottom: auto; top: 50%; transform: translate(-50%, -50%); border-radius: 20px; } }
+.email-fields { display: grid; gap: 6px; }
+.email-fields > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.email-fields > div > span:first-child { width: 60px; color: var(--text-2); font-size: 13px; }
+.email-to { font-size: 14px; overflow-wrap: anywhere; }
+.email-body { font-family: var(--mono); font-size: 12.5px; line-height: 1.5; min-height: 180px; }
+.email-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }

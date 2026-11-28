@@ -221,3 +221,11 @@
 }
 
 .lp-loop-steps .lp-loop-no { color: #fff; font-size: 14px; }
+
+/* Hero phone: a real photo with the model's real box */
+.lp-phone-wrap { margin: 0; display: grid; justify-items: center; gap: 12px; }
+.lp-phone-wrap figcaption { font-size: 12.5px; color: var(--text-2); text-align: center; max-width: 280px; }
+.lp-road { overflow: hidden; background: #374151; }
+.lp-road img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.lp-road .lp-box { position: absolute; border-radius: 10px; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25); }
+.lp-road .lp-box span { top: -26px; }

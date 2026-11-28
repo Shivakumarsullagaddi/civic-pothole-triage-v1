@@ -8,7 +8,9 @@ import { authMessage, firebaseConfigured, staffPasswordReset } from '../lib/fire
 export default function StaffSignIn() {
   const { user, config, signIn, demo } = useStaff()
   const [params] = useSearchParams()
-  const next = params.get('next') || '/staff'
+  const raw = params.get('next') || '/staff'
+  const next = raw.startsWith('/staff') && !raw.startsWith('//') ? raw : '/staff' // never leave the staff portal
+  const linked = next.includes('open=pothole:')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [show, setShow] = useState(false)
@@ -76,6 +78,9 @@ export default function StaffSignIn() {
                 </button>
               </div>
             </div>
+          )}
+          {linked && (
+            <div className="card callout info small" role="status"><Icon name="link" size={16} /> Sign in to open the pothole from your e-mail link.</div>
           )}
           <div>
             <h2>Staff sign in</h2>

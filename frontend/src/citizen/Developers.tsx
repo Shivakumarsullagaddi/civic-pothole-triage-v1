@@ -204,7 +204,7 @@ export default function Developers() {
       </div>
 
       <section className="dev-card">
-        <div className="dev-card-head"><h2><Icon name="api" /> Endpoints</h2><span className="small muted">All GET, JSON, versioned under /api/v1</span></div>
+        <div className="dev-card-head"><h2><Icon name="api" /> Endpoints</h2><span className="small muted">Read-only JSON under /api/v1, plus one live event stream</span></div>
         <div className="dev-endpoints">
           {ENDPOINTS.map((e) => (
             <div key={e.path} className="dev-endpoint">

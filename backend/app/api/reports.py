@@ -8,6 +8,7 @@ from geoalchemy2.shape import to_shape
 from sqlalchemy.orm import Session
 
 from app.auth import citizen_uid
+from app.netutil import client_ip
 from app.db import get_db
 from app.integrity.exif import read_exif
 from app.mrv import amend
@@ -68,7 +69,7 @@ def create_report(
     detector: Detector | None = Depends(get_detector),
     uid: str | None = Depends(citizen_uid),
 ) -> ReportOut:
-    if reason := check_limits(db, device_id, request.client.host if request.client else None):
+    if reason := check_limits(db, device_id, client_ip(request)):
         raise HTTPException(status_code=429, detail=reason)
     # Read one byte past the limit so oversized frames are rejected without reading them whole.
     data = [f.file.read(MAX_FRAME_BYTES + 1) for f in frames]

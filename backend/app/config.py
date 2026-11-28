@@ -50,6 +50,8 @@ class Settings(BaseSettings):
     firebase_api_key: str = ""
     # One-click "Demo admin" / "Demo officer" sign-in for demos. Never enable on a real deployment.
     demo_login: bool = False
+    # Demo inbox for ward-office e-mails (each office gets a +plus address on it); empty = none.
+    demo_office_inbox: str = ""
     # Shadow mode: a candidate model that runs beside the live one and only records whether it
     # agrees (in detections["shadow"]). It never decides anything. Empty = off.
     shadow_model_path: str = ""

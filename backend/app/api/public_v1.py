@@ -109,7 +109,9 @@ def client(request: Request, response: Response, db: Session = Depends(get_db),
            x_api_key: str | None = Header(default=None, description="Optional key from /developers")) -> ApiKey | None:
     """Every Open API call: anonymous per-minute limit, or a key with a daily quota."""
     if not x_api_key:
-        ip = request.client.host if request.client else "unknown"
+        from app.netutil import client_ip
+
+        ip = client_ip(request) or "unknown"
         left = _per_minute(f"ip:{ip}", ANON_PER_MIN)
         response.headers["X-RateLimit-Limit"] = f"{ANON_PER_MIN}/minute"
         response.headers["X-RateLimit-Remaining"] = str(left)

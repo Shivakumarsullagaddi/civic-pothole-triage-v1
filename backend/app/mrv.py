@@ -174,7 +174,12 @@ def replay(report, storage, detector) -> dict:
            and ev["measure"]["model"].get("sha256") == getattr(detector, "sha256", None),
            "frames": [], "identical": False}
     if detector is None or not stored:
-        out["note"] = "No detection result to compare with" if detector else "Model not loaded"
+        if detector is None:
+            out["note"] = "Model not loaded"
+        else:
+            out["not_scored"] = True
+            out["note"] = ("Not scored: the photo checks rejected this report before the model ran, so there is no "
+                           "detection to replay. The input photos and the record seal are verified above.")
         return out
     results = [detector.detect(decode_image(b)) for b in data]
     same_all = len(results) == len(stored)

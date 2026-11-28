@@ -5,24 +5,11 @@ import { DeadlineBar, Hash, Icon, MrvChain, SeverityBadge, StatePill, StatusPill
 import { ago, day, pct, when, wardLabel } from '../lib/format'
 import { t, tk } from '../lib/i18n'
 import { useLive } from '../lib/live'
+import { canEmail, EmailOfficeSheet } from '../components/EmailOffice'
 
 const STAGES = [tk('Reported'), tk('Acknowledged'), tk('Marked fixed'), tk('Verified')]
 function stageOf(status: string): number {
   return status === 'verified_fixed' ? 3 : status === 'claimed_fixed' ? 2 : status === 'acknowledged' ? 1 : 0
-}
-
-function complaintEmail(issue: IssueDetail): string {
-  const where = issue.ward_name ? `Ward ${issue.ward_no} ${issue.ward_name}, ${issue.corporation} City Corporation` : 'Bengaluru'
-  const body = [
-    'Dear Sir/Madam,', '',
-    `A pothole has been reported at ${issue.lat.toFixed(6)}, ${issue.lng.toFixed(6)} (${where}).`,
-    `Severity estimate: ${issue.severity ?? 'not scored'}. Independent reports: ${issue.report_count}.`,
-    `Public record: ${window.location.href}`,
-    `Responsible office (from GBA ward boundaries): ${issue.authority_name ?? 'unknown'}.`, '',
-    'Please inspect and repair it.', '', 'Thank you.',
-  ].join('\n')
-  // No recipient is filled in: office emails are added only when officially published.
-  return `mailto:?subject=${encodeURIComponent(`Pothole complaint: ${where}`)}&body=${encodeURIComponent(body)}`
 }
 
 export default function RecordScreen() {
@@ -31,6 +18,7 @@ export default function RecordScreen() {
   const [chain, setChain] = useState<IssueMRV | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [emailing, setEmailing] = useState(false)
   const [allMeasures, setAllMeasures] = useState(false)
 
   const load = useCallback(() => {
@@ -166,8 +154,9 @@ export default function RecordScreen() {
       </section>
 
       <div className="row" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)' }}>
-        <Link className="btn" to={`/map?focus=${issue.id}`}><Icon name="map" size={18} /> {t('Map')}</Link>
-        <a className="btn" href={complaintEmail(issue)}><Icon name="mail" size={18} /> {t('Email')}</a>
+        <Link className="btn" to={`/map?focus=${issue.id}`}><Icon name="map" size={18} /> {t('Open on map')}</Link>
+        {canEmail(issue.status) && <button onClick={() => setEmailing(true)}><Icon name="mail" size={18} /> {t('Email office')}</button>}
+        {emailing && <EmailOfficeSheet issue={issue} sha={chain.measure.length ? chain.measure[chain.measure.length - 1].record_sha256 ?? null : null} onClose={() => setEmailing(false)} />}
         <button onClick={share}><Icon name={copied ? 'check' : 'share'} size={18} /> {copied ? t('Copied') : t('Share')}</button>
       </div>
 

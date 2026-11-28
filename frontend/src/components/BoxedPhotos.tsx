@@ -26,7 +26,7 @@ export default function BoxedPhotos({ frames, bestFrame, onDelete }: {
           {showBoxes ? t('Hide boxes') : t('Show boxes')}
         </button>
         <span className="muted">
-          {total === 0 ? t('No pothole boxes') : frames.length === 1 ? t('{n} pothole boxes in 1 photo', { n: total }) : t('{n} pothole boxes in {m} photos', { n: total, m: frames.length })}
+          {total === 0 ? t('No pothole boxes') : frames.length === 1 ? (total === 1 ? t('1 pothole box in 1 photo') : t('{n} pothole boxes in 1 photo', { n: total })) : t('{n} pothole boxes in {m} photos', { n: total, m: frames.length })}
         </span>
       </div>
       <div className="boxed-grid">

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { admin, staff, type IssueRow } from '../api/client'
 import Thumb from '../components/Thumb'
 import { DeadlineBar, Empty, Icon, LiveChip, SeverityBadge, StatusPill, Toast, useToast } from '../components/ui'
 import { useStaff } from '../lib/auth'
-import { ago, when, wardLabel } from '../lib/format'
+import { ago, directionsUrl, when, wardLabel } from '../lib/format'
 import { notifyLocalChange, useLive } from '../lib/live'
 import { useCompact } from '../lib/useMedia'
 import { IssueDrawer, ReportDrawer } from './Drawers'
@@ -32,7 +33,7 @@ function metres(a: Here, b: Here): number {
 const distText = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`)
 
 const CAN_ACK = ['open', 'escalated', 'reopened']
-const directions = (i: { lat: number; lng: number }) => `https://www.openstreetmap.org/directions?to=${i.lat}%2C${i.lng}`
+const directions = (i: { lat: number; lng: number }) => directionsUrl(i.lat, i.lng)
 
 function IssueCard({ i, here, selected, busy, onOpen, onAck }: {
   i: IssueRow; here: Here | null; selected: boolean; busy: boolean; onOpen: () => void; onAck: () => void
@@ -72,7 +73,14 @@ export default function Queue() {
   const [filter, setFilter] = useState<Filter>('all')
   const [sort, setSort] = useState<Sort>('deadline')
   const [query, setQuery] = useState('')
-  const [open, setOpen] = useState<Open>(null)
+  const [params, setParams] = useSearchParams()
+  const linked = params.get('open')?.startsWith('pothole:') ? params.get('open')!.slice(8) : null
+  const [open, setOpenState] = useState<Open>(linked ? { kind: 'issue', id: linked } : null)
+  // The open pothole is part of the URL, so a link (e.g. from a citizen's e-mail) opens it directly.
+  const setOpen = useCallback((o: Open) => {
+    setOpenState(o)
+    setParams(o?.kind === 'issue' ? { open: `pothole:${o.id}` } : {}, { replace: true })
+  }, [setParams])
   const [toast, notify] = useToast()
   const [here, setHere] = useState<Here | null>(null)
   const [acking, setAcking] = useState<string | null>(null)
@@ -152,7 +160,7 @@ export default function Queue() {
   }
 
   const cards: { key: Filter; label: string; icon: string; tone: string; hint: string }[] = [
-    { key: 'all', label: 'All open', icon: 'inbox', tone: '', hint: 'still on the books' },
+    { key: 'all', label: 'All active', icon: 'inbox', tone: '', hint: 'open, waiting or awaiting a repair photo' },
     { key: 'overdue', label: 'Overdue', icon: 'timer_off', tone: 'bad', hint: 'past deadline right now' },
     { key: 'escalated', label: 'Escalated', icon: 'keyboard_double_arrow_up', tone: 'warn', hint: 'moved up a level, new deadline' },
     { key: 'unverified', label: 'Needs confirmation', icon: 'help', tone: 'info', hint: 'waiting for a 2nd report' },
@@ -247,7 +255,12 @@ export default function Queue() {
       )}
 
       {open?.kind === 'issue' && (
-        <IssueDrawer id={open.id} onClose={() => setOpen(null)} onChanged={load} onOpenReport={(id) => setOpen({ kind: 'report', id })} notify={notify} />
+        <IssueDrawer id={open.id} onClose={() => setOpen(null)} onChanged={load} onOpenReport={(id) => setOpen({ kind: 'report', id })} notify={notify}
+                     onNext={(() => {
+                       const k = rows.findIndex((r) => r.id === open.id)
+                       const n = rows[k + 1] ?? (k === -1 ? rows[0] : undefined)
+                       return n ? () => setOpen({ kind: 'issue', id: n.id }) : undefined
+                     })()} />
       )}
       {open?.kind === 'report' && (
         <ReportDrawer id={open.id} onClose={() => setOpen(null)} onOpenIssue={(id) => setOpen({ kind: 'issue', id })} onChanged={load} notify={notify} />

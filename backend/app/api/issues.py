@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query
 from geoalchemy2.shape import to_shape
 from sqlalchemy import func, select
+from pydantic import BaseModel
 from sqlalchemy.orm import Session, joinedload
 
 from app.db import get_db
@@ -64,6 +65,25 @@ def issues_geojson(
                          "geometry": {"type": "Point", "coordinates": [lng, lat]},
                          "properties": props})
     return {"type": "FeatureCollection", "features": features}
+
+
+class OfficeContact(BaseModel):
+    office: str | None
+    email: str | None
+    email_is_demo: bool
+    escalation_level: int
+
+
+@router.get("/{issue_id}/office", response_model=OfficeContact, summary="The responsible office and its e-mail (for a complaint draft)")
+def office_contact(issue_id: str, db: Session = Depends(get_db)) -> OfficeContact:
+    from app.offices import office_email
+
+    issue = db.get(Issue, issue_id)
+    if issue is None:
+        raise HTTPException(404, "Issue not found")
+    email, demo = office_email(issue.authority)
+    return OfficeContact(office=issue.authority.name if issue.authority else None, email=email,
+                         email_is_demo=demo, escalation_level=issue.escalation_level)
 
 
 @router.get("/{issue_id}", response_model=IssueDetail)

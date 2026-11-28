@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -152,6 +152,28 @@ def busiest_ward_office(db: Session) -> int | None:
                      .group_by(Issue.authority_id).order_by(func.count().desc(), Issue.authority_id).limit(1))
 
 
+class OfficeEmailIn(BaseModel):
+    email: str | None = Field(default=None, max_length=200, description="Official office address; empty to clear")
+
+
+@router.patch("/api/admin/offices/{office_id}", summary="Set an office's official e-mail (admins)")
+def set_office_email(office_id: int, body: OfficeEmailIn, admin: User = Depends(require_admin),
+                     db: Session = Depends(get_db)) -> dict:
+    from app.offices import EMAIL
+
+    if admin.is_demo:
+        raise HTTPException(403, "The shared demo admin cannot change office e-mails")
+    office = db.get(Authority, office_id)
+    if office is None:
+        raise HTTPException(404, "Office not found")
+    email = (body.email or "").strip()
+    if email and not EMAIL.match(email):  # one plain address: no lists, no header injection
+        raise HTTPException(422, "Give one plain e-mail address")
+    office.email = email or None
+    db.commit()
+    return {"id": office.id, "name": office.name, "email": office.email}
+
+
 @router.post("/api/auth/login", response_model=UserOut)
 def login(body: LoginIn, response: Response, db: Session = Depends(get_db)) -> UserOut:
     email = body.email.strip().lower()
@@ -249,6 +271,8 @@ def update_user(user_id: int, body: UserUpdate, admin: User = Depends(require_ad
     user = db.get(User, user_id)
     if user is None:
         raise HTTPException(404, "User not found")
+    if user.is_demo:
+        raise HTTPException(403, "Demo accounts are shared by every visitor and cannot be changed")
     if user.id == admin.id and (body.active is False or body.role == "officer"):
         raise HTTPException(409, "You cannot deactivate or demote your own account")
     if body.name is not None:
@@ -326,6 +350,8 @@ def delete_report(report_id: str, reason: str = Query(..., min_length=5, max_len
                   admin: User = Depends(require_admin), db: Session = Depends(get_db)) -> DeleteResult:
     """Deletes the photos and the report, but keeps a public tombstone with the final evidence
     hash and the reason, so the MRV ledger shows that a record was removed and why."""
+    if admin.is_demo:
+        raise HTTPException(403, "The shared demo admin cannot delete records; a real admin account can")
     report = db.get(Report, report_id)
     if report is None:
         raise HTTPException(404, "Report not found")
@@ -348,6 +374,8 @@ def delete_report(report_id: str, reason: str = Query(..., min_length=5, max_len
 @router.delete("/api/admin/reports/{report_id}/frames/{index}", response_model=DeleteResult)
 def delete_photo(report_id: str, index: int, admin: User = Depends(require_admin),
                  db: Session = Depends(get_db)) -> DeleteResult:
+    if admin.is_demo:
+        raise HTTPException(403, "The shared demo admin cannot delete photos; a real admin account can")
     report = db.get(Report, report_id)
     if report is None or not 0 <= index < len(report.photo_uris or []):
         raise HTTPException(404, "Photo not found")

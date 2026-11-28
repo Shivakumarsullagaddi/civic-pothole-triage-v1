@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { v1, type V1Stats } from '../api/client'
 import { Icon } from '../components/ui'
+import { corporationName } from '../lib/format'
 import { t, tk, useLang } from '../lib/i18n'
 import { useLive } from '../lib/live'
 
@@ -43,11 +44,14 @@ function n(v: number | undefined | null): string {
 
 function PhoneMock() {
   return (
+    <figure className="lp-phone-wrap">
     <div className="lp-phone" aria-hidden="true">
       <div className="lp-phone-screen">
         <div className="lp-phone-top"><span className="lp-dot" />{t('Live camera')} · 3/3</div>
         <div className="lp-road">
-          <div className="lp-box"><span>{t('Pothole')} · 87%</span></div>
+          {/* A held-out test photo and the box our model really draws on it (86%). */}
+          <img src="/hero-pothole.jpg" alt="" width={560} height={560} />
+          <div className="lp-box" style={{ left: '1%', top: '61%', width: '98%', height: '38.5%' }}><span>{t('Pothole')} · 86%</span></div>
         </div>
         <div className="lp-phone-card">
           <Icon name="account_balance" size={18} />
@@ -59,6 +63,8 @@ function PhoneMock() {
         </div>
       </div>
     </div>
+    <figcaption>{t('A real test photo, and the box our model really draws on it.')}</figcaption>
+    </figure>
   )
 }
 
@@ -116,11 +122,11 @@ export default function Landing() {
       {/* 1. Hero: the stakes, the promise, one action */}
       <section className="lp-hero">
         <div className="lp-hero-copy">
-          <span className="lp-eyebrow"><span className="lp-live-dot" />{t('Greater Bengaluru · 369 GBA wards · live')}</span>
+          <span className="lp-eyebrow"><span className="lp-live-dot" />{t('Measure · Report · Verify — 369 GBA wards, live')}</span>
           <h1>{t('Potholes get reported.')}<br /><span>{t('Ours get fixed — and proved.')}</span></h1>
           <p className="lp-lead">{t('Snap a photo. Our AI checks it is real and measures the pothole, the right ward office gets a deadline, and the fix only counts when a citizen photo proves it.')}</p>
           <p className="lp-stakes">
-            <Icon name="error" fill size={20} />
+            {s ? <Icon name="error" fill size={20} /> : <span className="spinner" style={{ width: 18, height: 18 }} />}
             {s ? t('{n} potholes are open across Bengaluru right now.', { n: n(s.open) }) : t('Loading live numbers…')}
           </p>
           <div className="lp-cta">
@@ -141,9 +147,9 @@ export default function Landing() {
         <div className="lp-pulse-head"><span className="lp-live-dot" />{t('Live from the public ledger')}</div>
         <div className="lp-pulse-grid">
           <div className="lp-stat bad"><strong>{n(s?.open)}</strong><span>{t('potholes open')}</span><em>{t('{n} past their deadline', { n: n(s?.overdue) })}</em></div>
-          <div className="lp-stat warn"><strong>{n(s?.escalated)}</strong><span>{t('escalated above the ward')}</span><em>{t('moved up automatically')}</em></div>
-          <div className="lp-stat good"><strong>{n(s?.verified_fixed)}</strong><span>{t('repairs proved by citizen photos')}</span><em>{t('{n} false “fixed” claims caught', { n: n(s?.falsely_closed) })}</em></div>
-          <div className="lp-stat info"><strong>{n(s?.sealed_records)}</strong><span>{t('sealed evidence records')}</span><em>{t('{n} fake photos blocked', { n: n(s?.fakes_blocked) })}</em></div>
+          <div className="lp-stat warn"><strong>{n(s?.escalated)}</strong><span>{t('escalated above the ward')}</span><em>{t('moved up a level, with a new deadline')}</em></div>
+          <div className="lp-stat good"><strong>{n(s?.verified_fixed)}</strong><span>{s?.verified_fixed === 1 ? t('repair proved by a citizen photo') : t('repairs proved by citizen photos')}</span><em>{s?.falsely_closed === 1 ? t('1 false “fixed” claim caught') : t('{n} false “fixed” claims caught', { n: n(s?.falsely_closed) })}</em></div>
+          <div className="lp-stat info"><strong>{n(s?.sealed_records)}</strong><span>{t('sealed evidence records')}</span><em>{s?.fakes_blocked === 1 ? t('1 fake photo blocked') : t('{n} fake photos blocked', { n: n(s?.fakes_blocked) })}</em></div>
         </div>
       </section>
 
@@ -222,7 +228,7 @@ export default function Landing() {
           <div className="lp-fair">
             {corps.map((c) => (
               <div key={c.corporation} className="lp-fair-row">
-                <span className="lp-fair-name">{c.corporation}</span>
+                <span className="lp-fair-name">{corporationName(c.corporation)}</span>
                 <span className="lp-fair-bar">
                   <i style={{ width: `${(c.open / maxCorp) * 100}%` }} />
                   <b style={{ width: `${(c.overdue / maxCorp) * 100}%` }} />

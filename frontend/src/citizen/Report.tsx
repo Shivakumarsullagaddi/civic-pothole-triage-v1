@@ -1,11 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { api, type ReportOut, type WardOut } from '../api/client'
+import { Link, useSearchParams } from 'react-router-dom'
+import { api, type IssueDetail, type ReportOut, type WardOut } from '../api/client'
 import BoxedPhotos, { type PhotoFrame } from '../components/BoxedPhotos'
 import { useAntispoof } from '../components/SpoofSwitch'
 import { Hash, Icon, Meter, MrvChain, SeverityBadge, StatusPill, type MrvState } from '../components/ui'
 import { deviceId } from '../lib/device'
-import { pct } from '../lib/format'
+import { pct, wardLabel } from '../lib/format'
 import { official, t, tk } from '../lib/i18n'
 
 const LocationPicker = lazy(() => import('./LocationPicker'))
@@ -163,6 +163,13 @@ export default function ReportScreen() {
   const [ward, setWard] = useState<WardOut | null | undefined>(undefined) // undefined = not looked up yet
   const lastLookup = useRef<{ lat: number; lng: number } | null>(null)
   const [spoof] = useAntispoof()
+  // Came from a pothole on the map ("I see it too" / "Verify the fix"): live GPS + camera at once.
+  const [params] = useSearchParams()
+  const targetId = params.get('target')
+  const [target, setTarget] = useState<IssueDetail | null>(null)
+  useEffect(() => {
+    if (targetId) api.issue(targetId).then(setTarget).catch(() => setTarget(null))
+  }, [targetId])
 
   // GPS: watch only after the person starts a report, and only while this screen is open.
   useEffect(() => {
@@ -204,6 +211,12 @@ export default function ReportScreen() {
   }, [where])
 
   const startLocation = useCallback(() => setLocOn(true), [])
+  useEffect(() => {
+    if (!targetId) return
+    setLocOn(true)
+    startCamera() // may need a tap on some browsers: the Open camera button stays as the fallback
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetId])
 
   const stopCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop())
@@ -346,7 +359,14 @@ export default function ReportScreen() {
     <main className="c-main">
       {step !== 'result' && (
         <div className="c-page-head">
-          <h1>{t('Report a pothole')}</h1>
+          <h1>{target ? (target.status === 'claimed_fixed' ? t('Verify the repair') : t('Add your photo')) : t('Report a pothole')}</h1>
+          {target && (
+            <div className="target-chip">
+              <Icon name="my_location" size={18} />
+              <span>{t('For the pothole in {where}', { where: wardLabel(target) })}</span>
+              {fix && <strong>{t('{m} m away', { m: Math.round(Math.hypot((fix.lat - target.lat) * 111_320, (fix.lng - target.lng) * 111_320 * Math.cos(target.lat * Math.PI / 180))) })}</strong>}
+            </div>
+          )}
           <p className="muted small">{t('Take a photo. It is checked, the pothole is measured, and it goes to the right ward office with a deadline.')}</p>
         </div>
       )}
@@ -421,9 +441,11 @@ export default function ReportScreen() {
           <canvas ref={canvasRef} hidden />
           {cameraError && <p className="bad small">{cameraError}</p>}
           <div className="capture-bar">
-            <button className="btn-ghost btn-sm" onClick={() => { startLocation(); uploadRef.current?.click() }}>
-              <Icon name="photo_library" size={18} /> {t('Gallery')}
-            </button>
+            {cameraOn ? (
+              <button className="btn-ghost btn-sm" onClick={() => { startLocation(); uploadRef.current?.click() }}>
+                <Icon name="photo_library" size={18} /> {t('Gallery')}
+              </button>
+            ) : <span />}
             {cameraOn ? (
               <button className="shutter" onClick={captureBurst} disabled={capturing} aria-label={t('Take photo')}><span /></button>
             ) : <span />}
@@ -517,7 +539,7 @@ export default function ReportScreen() {
             <div className="card">
               <h3>{t('What the model saw')}</h3>
               <p className="small muted" style={{ marginBottom: 10 }}>
-                {det.severity_reasons?.length ? det.severity_reasons.map(readable).join(' · ') : t('Boxes show where the model found a pothole.')}
+                {det.severity_reasons?.length ? det.severity_reasons.map(readable).map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join(' · ') : t('Boxes show where the model found a pothole.')}
               </p>
               <BoxedPhotos frames={framesWithBoxes(shots, det)} bestFrame={det.best_frame} />
             </div>
@@ -548,8 +570,13 @@ export default function ReportScreen() {
             <div className="spread"><h3 style={{ margin: 0 }}>{t('Evidence record')}</h3><span className="pill pill-good"><Icon name="lock" />{t('Sealed')}</span></div>
             <div className="evidence-row"><span>{t('Record hash')}</span><Hash value={result.record_sha256} /></div>
             <div className="evidence-row"><span>{t('Model')}</span><span className="small">{det.model ?? '—'}</span></div>
-            <div className="evidence-row"><span>{t('Confidence (median of frames)')}</span><span className="small">{pct(det.burst_score)}</span></div>
+            <div className="evidence-row"><span>{shots.length === 1 ? t('Confidence') : t('Confidence (median of frames)')}</span><span className="small">{pct(det.burst_score)}</span></div>
             <p className="tiny faint">{t('Same photos + same model and rules give the same decision. Anyone can see this record on the public ledger.')}</p>
+            {result.record_sha256 && (
+              <a className="small" href={`/api/v1/records/${result.record_sha256}/verify`} target="_blank" rel="noreferrer">
+                <Icon name="verified" size={16} /> {t('Verify this seal yourself')}
+              </a>
+            )}
           </div>
 
           <div className="result-actions">

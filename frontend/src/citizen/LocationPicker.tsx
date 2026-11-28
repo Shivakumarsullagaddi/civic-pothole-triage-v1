@@ -62,6 +62,8 @@ export default function LocationPicker({ start, onPick, onClose }: {
                 <button key={`${h.corporation}-${h.ward_no}`} className="btn-ghost btn-block" onClick={() => {
                   setQ('')
                   setHits([])
+                  setWard(undefined)
+                  setCenter({ lat: h.lat, lng: h.lng })
                   mapRef.current?.flyTo({ center: [h.lng, h.lat], zoom: 15, duration: 900 })
                 }}>
                   <span>{t('Ward {n}', { n: h.ward_no })} · {official(h.name, h.name_kn)}</span><span className="tiny faint">{h.corporation}</span>

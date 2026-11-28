@@ -301,3 +301,8 @@
 }
 
 .office-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+
+/* Phone dock: Directions is an icon; the two actions share the rest and never clip */
+.drawer-dock > .dock-icon { flex: 0 0 52px; padding: 0; }
+.drawer-dock > * { min-width: 0; }
+.drawer-dock button { padding-inline: 10px; }

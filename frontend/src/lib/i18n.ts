@@ -48,14 +48,17 @@ export function useLang(): Lang {
 /** Marks English text that is translated later with t(value), so the translation test finds it. */
 export const tk = (text: string): string => text
 
+/** The staff portal is English for now: no half-translated screens for officers. */
+const staffPage = (): boolean => typeof window !== 'undefined' && window.location.pathname.startsWith('/staff')
+
 export function t(text: string, vars?: Record<string, string | number>): string {
-  let s = current === 'kn' ? (KN[text] ?? text) : text
+  let s = current === 'kn' && !staffPage() ? (KN[text] ?? text) : text
   if (vars) s = s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m))
   return s
 }
 
 /** Locale for dates and numbers (Western digits in both, as on Karnataka government sites). */
-export const locale = (): string => (current === 'kn' ? 'kn-IN' : 'en-IN')
+export const locale = (): string => (current === 'kn' && !staffPage() ? 'kn-IN' : 'en-IN')
 
 /** Official name in the current language when the data has one. */
-export const official = (en: string, kn?: string | null): string => (current === 'kn' && kn ? kn : en)
+export const official = (en: string, kn?: string | null): string => (current === 'kn' && !staffPage() && kn ? kn : en)

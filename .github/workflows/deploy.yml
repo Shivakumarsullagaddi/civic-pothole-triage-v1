@@ -67,7 +67,7 @@ jobs:
             --cpu 2 --memory 2Gi --min-instances 0 --max-instances 3 --concurrency 20 --timeout 300 \
             --cpu-boost --execution-environment gen2 --allow-unauthenticated \
             --set-secrets "DATABASE_URL=mrv-database-url:latest,SECRET_KEY=mrv-secret-key:latest,INTERNAL_TOKEN=mrv-internal-token:latest" \
-            --set-env-vars "STORAGE_BUCKET=${PROJECT}-mrv-photos,SCHEDULER_ENABLED=false,COOKIE_SECURE=true,DETECTION_MODE=enforce,ORT_THREADS=2,FIREBASE_PROJECT_ID=${PROJECT},FIREBASE_API_KEY=${{ vars.VITE_FIREBASE_API_KEY }},DEMO_LOGIN=${{ inputs.demo_login }}" \
+            --set-env-vars "STORAGE_BUCKET=${PROJECT}-mrv-photos,SCHEDULER_ENABLED=false,COOKIE_SECURE=true,DETECTION_MODE=enforce,ORT_THREADS=2,FIREBASE_PROJECT_ID=${PROJECT},FIREBASE_API_KEY=${{ vars.VITE_FIREBASE_API_KEY }},DEMO_LOGIN=${{ inputs.demo_login }},DEMO_OFFICE_INBOX=${{ vars.DEMO_OFFICE_INBOX }}" \
             --labels "app=pothole-mrv,commit=${GITHUB_SHA::12}"
 
       - name: Smoke test

@@ -104,8 +104,8 @@ export default function Accounts() {
           <label className="field"><span>Temporary password (min 8)</span><input type="password" autoComplete="new-password" value={form.password} minLength={8} onChange={(e) => setForm({ ...form, password: e.target.value })} required /></label>
           <label className="field"><span>Role</span>
             <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as 'officer' | 'admin' })}>
-              <option value="officer">Officer: works the queue and appeals</option>
-              <option value="admin">Admin: also accounts and escalation</option>
+              <option value="officer">Officer (queue + appeals)</option>
+              <option value="admin">Admin (+ accounts)</option>
             </select>
           </label>
         </div>

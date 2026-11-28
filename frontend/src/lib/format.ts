@@ -82,3 +82,21 @@ export function pct(v: number | null | undefined): string {
 export function wardLabel(o: { ward_no?: number | null; ward_name?: string | null }): string {
   return o.ward_name ? `${t('Ward {n}', { n: o.ward_no ?? '' })} · ${o.ward_name}` : t('Outside GBA wards')
 }
+
+/** City corporation names (GBA data, English) in the current language. */
+const CORPORATIONS: Record<string, string> = { Central: tk('Central'), East: tk('East'), North: tk('North'), South: tk('South'), West: tk('West') }
+export const corporationName = (c: string | null | undefined): string => (c ? t(CORPORATIONS[c] ?? c) : '')
+
+/** Labels the server uses for "why reports were blocked or held" (app/api/stats.py SIGNAL_LABELS). */
+const REASONS = [
+  tk('Photo reused from another report'), tk('Same photo submitted twice'), tk('Outside the GBA pilot area'), tk('Photo of a screen'),
+  tk('Phone, laptop or TV screen in the photo'), tk('Location picked on the map (no GPS)'), tk("Location from the photo's own GPS"),
+  tk('Live frames identical'), tk('Live frames from different scenes'), tk('Gallery upload (unverified capture)'),
+  tk('Upload without camera metadata'), tk('Old photo'), tk('Photo GPS does not match location'), tk('Poor GPS accuracy'),
+  tk('Impossible travel'), tk('Device with many rejected reports'),
+]
+export const reasonLabel = (r: string): string => (REASONS.includes(r) ? t(r) : r)
+
+/** Turn-by-turn directions on the phone (opens the Google Maps app or site; no API key). */
+export const directionsUrl = (lat: number, lng: number): string =>
+  `https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lng.toFixed(6)}&travelmode=driving`

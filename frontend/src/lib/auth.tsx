@@ -66,7 +66,7 @@ export function RequireStaff({ admin = false, children }: { admin?: boolean; chi
   const { user, loading } = useStaff()
   const location = useLocation()
   if (loading) return <div className="staff-page"><div className="skeleton" style={{ height: 240 }} /></div>
-  if (!user) return <Navigate to={`/staff/login?next=${encodeURIComponent(location.pathname)}`} replace />
+  if (!user) return <Navigate to={`/staff/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />
   if (admin && user.role !== 'admin') {
     return (
       <div className="staff-page">
