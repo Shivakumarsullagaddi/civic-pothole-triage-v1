@@ -56,7 +56,7 @@ flowchart LR
 | Account | Roles | Why |
 |---|---|---|
 | `run-api` | Project:<br>`cloudsql.client`, `logging.logWriter`, `monitoring.metricWriter`, `cloudtrace.agent`<br>Resource-scoped:<br>`storage.objectUser` on photos,<br>`storage.objectCreator` on labels,<br>`secretmanager.secretAccessor` on the 3 secrets only | What the running app needs, and nothing more. |
-| `gh-deployer` | `run.developer`,<br>`artifactregistry.writer` (repo `mrv` only),<br>`storage.objectViewer` (models bucket only),<br>`iam.serviceAccountUser` on `run-api` only | Used by GitHub Actions through Workload Identity Federation. Trusted only for `Shivakumarsullagaddi/civic-pothole-triage_v2` on `refs/heads/main`. |
+| `gh-deployer` | `run.developer`,<br>`artifactregistry.writer` (repo `mrv` only),<br>`storage.objectViewer` (models bucket only),<br>`iam.serviceAccountUser` on `run-api` only | Used by GitHub Actions through Workload Identity Federation. Trusted only for `Shivakumarsullagaddi/civic-pothole-triage-v1` on `refs/heads/main`. |
 | `scheduler-invoker` | (`run.invoker` on the service when Cloud Run requires authentication) | The hourly escalation call. |
 | `vertex-trainer` | `aiplatform.user`, `logging.logWriter`,<br>`storage.objectViewer` on labels,<br>`storage.objectAdmin` on models | Retraining only. It cannot touch photos or the database. |
 

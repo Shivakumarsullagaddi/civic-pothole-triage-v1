@@ -16,7 +16,7 @@ set -euo pipefail
 
 PROJECT=starry-agency-515919-e6
 REGION=asia-south1                       # Mumbai: closest region to Bengaluru
-GITHUB_REPO=Shivakumarsullagaddi/civic-pothole-triage_v2
+GITHUB_REPO=Shivakumarsullagaddi/civic-pothole-triage-v1
 SERVICE=pothole-mrv
 AR_REPO=mrv
 SQL_INSTANCE=mrv-pg

@@ -1,21 +1,91 @@
 # Pothole MRV
 
-**Measure. Report. Verify. Potholes in Bengaluru, with evidence anyone can check.**
+### Potholes get reported. Ours get fixed, and proved.
 
-Citizens photograph a pothole with their phone. The system checks the photo is genuine, finds
-the pothole with its own AI model, and routes it to the responsible ward office of the Greater
-Bengaluru Authority (GBA) with a deadline. Missed deadlines escalate on their own, and a repair
-only counts when a new citizen photo shows the pothole is gone.
+**Measure → Report → Verify** for all 369 wards of the Greater Bengaluru Authority (GBA).
 
-Every decision is sealed in an **MRV evidence record**: the hashes of the photos, the exact model
-and rules that decided, and the result. Anyone can see the public ledger; staff can replay any
-report and get the same decision again.
+| | |
+|---|---|
+| **Live app** | https://pothole-mrv-3woxe2x2oa-el.a.run.app |
+| **Demo video (2 min)** | https://www.youtube.com/watch?v=Y_TAhRSCeTc |
+| **Try it as an officer** | Open [`/staff`](https://pothole-mrv-3woxe2x2oa-el.a.run.app/staff) and tap **Demo officer** |
+| **Open API docs** | https://pothole-mrv-3woxe2x2oa-el.a.run.app/docs |
+| **Built with** | Gemini (Google Antigravity + Gemini API) · Cloud Run · Cloud SQL + PostGIS · Firebase · our own YOLO11 model |
+| **Hackathon** | Kaggle "Gemini 4 Sprints – Bangalore Edition" |
+
+## Why it exists
+
+- **Priya, a citizen:**
+  - Her pothole complaint was marked **"Closed"**, and the pothole was still there.
+  - She doesn't know which of 369 ward offices is responsible.
+  - She can't prove the closure was false.
+- **Ravi, a ward engineer:**
+  - He gets the same pothole five times, plus old photos and photos taken off a screen.
+  - When he does fix one, he can't prove it.
+- **The city** can't see which areas are being ignored, and nobody trusts the numbers.
+
+The pain is not reporting a pothole. **It is that nobody can prove anything.**
+
+## One rule
+
+> **A pothole is closed only when a new citizen photo proves the road is fixed.**
+
+Citizens photograph a pothole with their phone.
+1. The system checks the photo is genuine.
+2. Our own AI model finds and measures the pothole.
+3. The pothole goes to the right GBA ward office, with a deadline.
+
+Missed deadlines escalate on their own. A repair counts only when a new citizen photo shows the pothole is gone.
+
+Every decision is sealed in an **MRV evidence record**: the fingerprints (SHA-256) of the photos, the exact model and rules that decided, and the result. Anyone can check a seal; staff can replay any report and get the identical decision again.
 
 | MRV step | For a pothole | Evidence kept |
 |---|---|---|
 | **Measure** | Photo checks, detection, severity | SHA-256 of every frame, model file + SHA-256, rules version, confidence, trust score |
 | **Report** | Route to the ward office, deadline, escalation | Ward data version, office, deadline policy, every status change |
 | **Verify** | A later citizen photo confirms or reopens the repair | Repair check result, chained to the earlier record |
+
+### The life of a pothole
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  state "Claimed fixed (clock stops, not closed)" as ClaimedFixed
+  state "Verified fixed" as VerifiedFixed
+  state "Reopened in public as falsely closed" as Reopened
+  [*] --> Open: citizen photo confirmed
+  Open --> Acknowledged: ward office
+  Open --> Escalated: deadline missed
+  Acknowledged --> Escalated: deadline missed
+  Escalated --> Escalated: ward, zone, corporation, GBA
+  Open --> ClaimedFixed: office marks fixed
+  Acknowledged --> ClaimedFixed: office marks fixed
+  Escalated --> ClaimedFixed: office marks fixed
+  ClaimedFixed --> VerifiedFixed: citizen photo, road smooth
+  ClaimedFixed --> Reopened: citizen photo, pothole still there
+  Reopened --> ClaimedFixed: office marks fixed again
+  VerifiedFixed --> [*]
+```
+
+### How every report is checked
+
+```mermaid
+flowchart TD
+  A["Citizen: 3 live frames + location<br/>no app, no account"] --> F{"Fake-photo checks"}
+  F -->|"photo of a screen, reused photo,<br/>impossible travel, outside GBA"| X["Not accepted<br/>reason shown to the citizen"]
+  F -->|genuine| Y["Our YOLO11s model finds and measures it<br/>about 0.25 s on an ordinary CPU"]
+  Y -->|sure| W["Right ward office out of 369 (PostGIS)<br/>deadline by severity"]
+  Y -->|unsure| H["Held: waits for a second citizen"]
+  Y -->|no pothole| N["No pothole"]
+  H -->|second report| W
+  X -.->|"Ask a person to check"| P["Officer decides with a written reason<br/>the citizen sees the answer"]
+  H -.-> P
+  N -.-> P
+  W --> D["Duplicates within 15–30 m merged"]
+  W --> B["Staff see copies with faces and number plates blurred<br/>originals: admin only, every opening logged"]
+  D --> S["Sealed evidence record<br/>photo fingerprints, model, rules, result"]
+  S --> V["Anyone: Verify seal<br/>Staff: Replay gives the identical result"]
+```
 
 ## One front door, three audiences
 
@@ -88,7 +158,89 @@ curl -H "X-API-Key: mrv_live_…" "https://<host>/api/v1/potholes?status=open&li
 Validation: precision 0.72, recall 0.61, mAP50 0.685. The public "How the AI works" page
 lists these numbers and the known limits.
 
-## Architecture (local)
+### The learning loop
+
+```mermaid
+flowchart LR
+  A["Officer decisions, decided appeals,<br/>two-citizen confirmations, repair checks"] --> L["Training labels on the<br/>full original photos"]
+  L --> T["Retrain<br/>Kaggle GPU today, Vertex AI next"]
+  T --> G{"Release gate<br/>5 fixed checks"}
+  G -->|passes| M["New model ships<br/>its SHA-256 is in every seal"]
+  G -->|fails| K["Today's model stays"]
+```
+
+Fake photos never become training examples, and nothing retrains automatically.
+
+## Architecture on Google Cloud
+
+```mermaid
+flowchart LR
+  subgraph People
+    C["Citizens<br/>phone browser"]
+    O["Ward officers and admins<br/>staff portal"]
+    B["Builders and newsrooms<br/>Open API v1"]
+  end
+  subgraph GCP["Google Cloud, asia-south1"]
+    RUN["Cloud Run: pothole-mrv<br/>React app + FastAPI<br/>scales to zero"]
+    subgraph AI["Inside the container, on CPU (ONNX Runtime)"]
+      Y["YOLO11s pothole detector"]
+      SD["YOLO11n screen detector<br/>+ moire check"]
+      BL["OpenCV face and plate blur"]
+    end
+    SQL[("Cloud SQL<br/>PostgreSQL 17 + PostGIS<br/>369 ward maps, reports, seals")]
+    PH[("Cloud Storage<br/>private photos")]
+    LB[("Cloud Storage<br/>training labels")]
+    SM["Secret Manager"]
+    SCH["Cloud Scheduler<br/>hourly escalation"]
+    AR["Artifact Registry"]
+  end
+  FB["Firebase Authentication"]
+  GH["GitHub Actions<br/>CI + keyless deploy"]
+  C --> RUN
+  O --> RUN
+  B --> RUN
+  RUN --- AI
+  RUN --> SQL
+  RUN --> PH
+  RUN --> LB
+  SM -. secrets .-> RUN
+  SCH -->|"POST /internal/escalate"| RUN
+  FB -. ID tokens checked .-> RUN
+  GH -->|"Workload Identity Federation, no key files"| AR
+  AR --> RUN
+```
+
+- **No paid AI service at runtime:** every decision comes from our own models inside the container, so photos never leave the system and Replay is exact.
+- **Least privilege:** each service account has only the roles it needs, and there are no key files anywhere.
+- **Cost:** about $10–15 a month for the whole city.
+
+Service accounts, costs and the Vertex AI plan are in [deploy/gcp/ARCHITECTURE.md](deploy/gcp/ARCHITECTURE.md).
+
+## How we used Gemini
+
+Gemini built and tested Pothole MRV with us. **The running app does not call Gemini.** Our pothole decisions must replay identically and photos must stay private, so the decisions come from our own small model.
+
+```mermaid
+flowchart LR
+  D["Design<br/>Google Stitch"] --> C["Write code<br/>Gemini in Google Antigravity"]
+  C --> T["133 automated tests<br/>GitHub Actions"]
+  T --> R["Deploy<br/>Cloud Run"]
+  R --> Q["Live end-to-end tests and judge-style reviews<br/>Antigravity browser agents"]
+  Q -->|bugs found| C
+  M["Model training<br/>Kaggle GPU"] --> T
+  C -.-> M
+  R --> V["Demo video<br/>Gemini API"]
+```
+
+| Where | Gemini | What it did |
+|---|---|---|
+| **Code** | Gemini 4 in Google Antigravity | Wrote and refactored the backend, the citizen app and the staff portal with us. |
+| **Testing and validation** | Antigravity agents (Gemini 4 Hydrogen, Carbon, Neon) with their own browser | Ran the deployed site end to end as citizens and officers, reviewed it as hackathon judges, and ran manual test rounds. Every bug they found was fixed and covered by a test. |
+| **Model training** | Gemini 4 in Google Antigravity | Helped build the Kaggle training, dataset-preparation and evaluation scripts and the release gate (`backend/tools/`, `kaggle/`). |
+| **Design** | Google Stitch | Explored the citizen and staff screens. |
+| **Demo video** | Gemini API: `gemini-4-neon` (storyboard and prompts), `gemini-omni-1.2-flash` (street scenes), Lyria (music), `gemini-3.8-flash-tts` (voice-over) | The street scenes are labelled "AI-generated scene"; every app screen is a real recording. |
+
+## Running locally: the same pieces
 
 ```
 Phone / laptop browser ──► Vite dev server (React app, HTTPS)
@@ -104,8 +256,9 @@ Firebase Auth ◄── sign-in in the browser; the API checks ID tokens with Go
 
 **Stack:** Python 3.13, FastAPI, SQLAlchemy + GeoAlchemy2, PostgreSQL/PostGIS, ONNX Runtime,
 OpenCV · React 19 + TypeScript + Vite, MapLibre GL with OpenStreetMap tiles · Firebase
-Authentication. On Google Cloud: Cloud Run, Cloud SQL, Cloud Storage, Secret Manager, Cloud Armor,
-Cloud Scheduler, Artifact Registry and (next) Vertex AI. See [deploy/gcp/ARCHITECTURE.md](deploy/gcp/ARCHITECTURE.md).
+Authentication. On Google Cloud: Cloud Run, Cloud SQL, Cloud Storage, Secret Manager, Cloud
+Scheduler, Artifact Registry and (next) Vertex AI. Cloud Armor is ready in `setup.sh edge` but not
+switched on: the project's security-policy quota is 0.
 
 ## Project structure
 
@@ -229,7 +382,7 @@ Afterwards:
 
 ```bash
 bash deploy/gcp/setup.sh scheduler    # hourly escalation through Cloud Scheduler
-bash deploy/gcp/setup.sh edge         # HTTPS load balancer + Cloud Armor; Cloud Run then accepts only its traffic
+bash deploy/gcp/setup.sh edge         # HTTPS load balancer + Cloud Armor (needs security-policy quota); Cloud Run then accepts only its traffic
 ```
 
 ## Tests
